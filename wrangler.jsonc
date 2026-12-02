@@ -9,8 +9,5 @@
   },
   "kv_namespaces": [
     { "binding": "MOD_STORE", "id": "bc953c3ed3ed465984f3d43871609410" }
-  ],
-  "r2_buckets": [
-    { "binding": "MODS_BUCKET", "bucket_name": "nabloo-mods" }
   ]
 }
