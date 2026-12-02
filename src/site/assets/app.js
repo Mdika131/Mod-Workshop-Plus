@@ -93,6 +93,7 @@
   }
 
   const size = (n) => (!n ? "" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+  const gameLabel = (g) => (g === "nabloolife-overhaul" ? "Overhaul" : "Classic");
 
   function renderList() {
     const list = $("list");
@@ -127,7 +128,7 @@
       if (m.updated) {
         const b = document.createElement("span");
         b.className = "badge";
-        b.textContent = m.updated;
+        b.textContent = gameLabel(m.game) + " · " + m.updated;
         a.appendChild(b);
       }
       li.appendChild(a);
@@ -145,7 +146,7 @@
     $("detail-author").textContent = "by " + (m.author || "Unknown");
     $("detail-desc").textContent = m.description || "No description.";
     $("detail-cat").textContent = (m.category || "other") + (m.size ? " · " + size(m.size) : "");
-    $("detail-updated").textContent = m.updated || "Not listed";
+    $("detail-updated").textContent = gameLabel(m.game) + (m.updated ? " · " + m.updated : "");
     const link = $("detail-file");
     const href = safeHref(m.file);
     link.href = href || "#";

@@ -21,10 +21,11 @@ New-Item -ItemType Directory -Path $dist | Out-Null
 # the static site
 Copy-Item (Join-Path $root "src\site\*") $dist -Recurse -Force
 
-# the in-game mod, published next to the site so players can install it by URL.
+# the in-game panels, published next to the site so players can reach them.
 # Renamed here on purpose: a file name with a space and a "+" is awkward to
 # paste into the game's "From a URL" box.
 Copy-Item (Join-Path $root "mod\Mod Workshop+.js") (Join-Path $dist "mod-workshop-plus.js") -Force
+Copy-Item (Join-Path $root "mod\overhaul\Mod Workshop+.js") (Join-Path $dist "mod-workshop-overhaul.js") -Force
 
 # the backend: root copy for Cloudflare's git build, dist copy for
 # `wrangler pages deploy dist` and the dashboard's zip upload

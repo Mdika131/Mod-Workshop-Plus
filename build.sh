@@ -18,10 +18,11 @@ mkdir -p "$DIST"
 # the static site
 cp -R "$ROOT/src/site/." "$DIST/"
 
-# the in-game mod, published next to the site so players can install it by URL.
+# the in-game panels, published next to the site so players can reach them.
 # Renamed here on purpose: a file name with a space and a "+" is awkward to
 # paste into the game's "From a URL" box.
 cp "$ROOT/mod/Mod Workshop+.js" "$DIST/mod-workshop-plus.js"
+cp "$ROOT/mod/overhaul/Mod Workshop+.js" "$DIST/mod-workshop-overhaul.js"
 
 # the backend: root copy for Cloudflare's git build, dist copy for
 # `wrangler pages deploy dist` and the dashboard's zip upload

@@ -46,6 +46,7 @@ export async function onRequestPost(context) {
   const author = cleanText(form.get("author"), 60);
   const description = cleanText(form.get("description"), 2000);
   const category = cleanText(form.get("category"), 24).toLowerCase();
+  const game = cleanText(form.get("game"), 40).toLowerCase();
   const file = form.get("file");
   const icon = form.get("icon");
 
@@ -56,7 +57,7 @@ export async function onRequestPost(context) {
     return fail(400, "The mod name has to produce a plain file name, like yearly-tax-event.js.");
   }
 
-  const check = validateDraft({ name, author, description, category }, env);
+  const check = validateDraft({ name, author, description, category, game }, env);
   if (!check.ok) return fail(400, check.errors.join(" "));
   const { id } = check.draft;
 
@@ -96,6 +97,7 @@ export async function onRequestPost(context) {
     author: check.draft.author,
     description: check.draft.description,
     category: check.draft.category,
+    game: check.draft.game,
     fileKey,
     iconKey,
     sha256: hash,

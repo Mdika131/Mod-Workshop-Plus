@@ -24,6 +24,7 @@ import {
   baseUrl,
   slugify,
   CATEGORIES,
+  GAMES,
   entryUrlOk,
 } from "../_shared.js";
 
@@ -34,6 +35,7 @@ function buildEntry(entry, base, hash) {
     author: cleanText(entry.author, 60),
     description: cleanText(entry.description, 2000),
     category: CATEGORIES.includes(entry.category) ? entry.category : "other",
+    game: GAMES.includes(entry.game) ? entry.game : "nabloolife-classic",
     file: base + "/mods/" + entry.id + ".js",
     sha256: hash,
     size: Number(entry.size) || 0,

@@ -34,6 +34,8 @@
     return out;
   }
 
+  const GAME_LABELS = { "nabloolife-classic": "NaBlooLife (classic)", "nabloolife-overhaul": "NaBlooLife Overhaul" };
+
   async function sha256(bytes) {
     const digest = await crypto.subtle.digest("SHA-256", bytes);
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -52,6 +54,7 @@
       author: $("f-author").value.trim(),
       description: $("f-desc").value.trim(),
       category: $("f-cat").value,
+      game: $("f-game").value,
       file: "/mods/" + slug($("f-name").value) + ".js",
       size: picked.size,
       updated: new Date().toISOString().slice(0, 10),
@@ -131,6 +134,7 @@
     body.set("author", $("f-author").value.trim());
     body.set("description", $("f-desc").value.trim());
     body.set("category", $("f-cat").value);
+    body.set("game", $("f-game").value);
     body.set("file", picked, picked.name);
     if (pickedIcon) body.set("icon", pickedIcon, pickedIcon.name);
 

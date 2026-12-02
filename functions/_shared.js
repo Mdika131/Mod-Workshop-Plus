@@ -6,6 +6,12 @@ const MAX_BYTES_DEFAULT = 1024 * 1024;
 const ICON_MAX_BYTES = 512 * 1024;
 const ICON_MAX_BYTES_DEFAULT = ICON_MAX_BYTES;
 const CATEGORIES = ["events", "careers", "gameplay", "ui", "graphics", "content", "cheats", "other"];
+/* One index serves both games, but their mods are not interchangeable: the
+ * classic build installs through FL_MODS_USER, the Overhaul build through
+ * MOD_SOURCES, and a mod written for one does nothing on the other. Entries
+ * carry the game they are for. Anything without the field predates this and
+ * is classic. */
+const GAMES = ["nabloolife-classic", "nabloolife-overhaul"];
 
 const CORS_HEADERS = {
   "access-control-allow-origin": "*",
@@ -94,16 +100,18 @@ export function validateDraft(fields, env) {
   const author = cleanText(fields.author, 60);
   const description = cleanText(fields.description, 2000);
   const category = cleanText(fields.category, 24).toLowerCase();
+  const game = cleanText(fields.game, 40).toLowerCase() || "nabloolife-classic";
 
   if (name.length < 2) errors.push("Name is required (2 to 80 characters).");
   if (author.length < 1) errors.push("Author is required.");
   if (description.length < 10) errors.push("Describe the mod in at least 10 characters.");
   if (!CATEGORIES.includes(category)) errors.push("Pick a category from the list.");
+  if (!GAMES.includes(game)) errors.push("Pick which game the mod is for.");
 
   const id = slugify(name);
   if (!/^[a-z0-9][a-z0-9-]{1,58}$/.test(id)) errors.push("Name has to produce a usable name for the file, like yearly-tax-event.");
 
-  return { ok: errors.length === 0, errors, draft: { id, name, author, description, category } };
+  return { ok: errors.length === 0, errors, draft: { id, name, author, description, category, game } };
 }
 
 /* Heuristics only. They exist to help the human who reviews an upload, never
@@ -323,4 +331,4 @@ export function originAllowed(request) {
   }
 }
 
-export { CATEGORIES, FILE_RE, ICON_RE };
+export { CATEGORIES, GAMES, FILE_RE, ICON_RE };

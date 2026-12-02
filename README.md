@@ -20,7 +20,9 @@ functions/              the backend (/api/*, /mods/*, /icons/*), committed at th
                         repo root: Cloudflare's Pages build looks for it HERE,
                         not inside dist/
 src/site/               the pages and their scripts
-mod/Mod Workshop+.js    the in-game panel
+mod/
+  Mod Workshop+.js            the panel for the classic build
+  overhaul/Mod Workshop+.js  the panel for NaBlooLife Overhaul
 build.ps1 / build.sh    assemble dist/ from all of the above
 wrangler.jsonc          bindings and limits
 dist/                   what you deploy   (generated, gitignored)
@@ -38,6 +40,21 @@ strategy") discovers it next to `wrangler.jsonc`. The build copies it into `dist
 3. A moderator opens `admin.html`, reads the code, and approves or rejects.
 4. Approving copies it to `mods/<id>.js` and writes the index entry. The game panel and the browse
    page both read that index, so a mod becomes installable the moment it is approved.
+
+## Two games, one index
+
+NaBlooLife and NaBlooLife Overhaul take mods through different APIs, so their
+mods are not interchangeable. One index serves both: every entry carries
+`game` (`nabloolife-classic` or `nabloolife-overhaul`), the creators pick it on
+the submit form, and each panel only offers its own game's mods. Entries without
+the field are from before this existed and count as classic.
+
+| | classic | Overhaul |
+|---|---|---|
+| Panel file | `mod-workshop-plus.js` | `mod-workshop-overhaul.js` |
+| How the player adds the panel | Mod Loader → From a URL | Settings → Custom Mod Sources → pick a `.js` file |
+| How a mod is installed | the game's `FL_MODS_USER.add` | the game's own file store, `MOD_SOURCES.addFile` |
+| The Overhaul build has no "install from URL" any more, so the panel cannot hand it a link. It fetches the mod's text from the workshop and registers it in the game's own source list, which is the same thing picking the file by hand does. | | |
 
 ## Setup
 
