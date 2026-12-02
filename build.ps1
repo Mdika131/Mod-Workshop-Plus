@@ -1,9 +1,15 @@
-﻿# Builds dist/ from src/. Run it, deploy dist/ to Cloudflare Pages.
+# Builds dist/ from the repository. Run it, then deploy dist/ to Cloudflare Pages.
 #
 #   .\build.ps1
 #   npx wrangler pages deploy dist      (or: npm run deploy)
 #
-# Everything that is generated lives in dist/. Edit files under src/, never dist/.
+# Layout that matters:
+#   functions/     the backend, committed at the repo root (Cloudflare's build
+#                  looks for it there), copied into dist/ for manual uploads
+#   src/site/      the pages and their scripts
+#   mod/           the in-game mod
+#
+# Edit sources, never dist/: this script regenerates it from scratch.
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -12,7 +18,7 @@ $dist = Join-Path $root "dist"
 if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory -Path $dist | Out-Null
 
-# the static site + its Pages Functions
+# the static site
 Copy-Item (Join-Path $root "src\site\*") $dist -Recurse -Force
 
 # the in-game mod, published next to the site so players can install it by URL.
@@ -20,7 +26,11 @@ Copy-Item (Join-Path $root "src\site\*") $dist -Recurse -Force
 # paste into the game's "From a URL" box.
 Copy-Item (Join-Path $root "mod\Mod Workshop+.js") (Join-Path $dist "mod-workshop-plus.js") -Force
 
-# deploy config + docs
+# the backend: root copy for Cloudflare's git build, dist copy for
+# `wrangler pages deploy dist` and the dashboard's zip upload
+Copy-Item (Join-Path $root "functions") (Join-Path $dist "functions") -Recurse -Force
+
+# docs
 Copy-Item (Join-Path $root "README.md") (Join-Path $dist "README.md") -Force
 
 Push-Location $root
@@ -37,5 +47,4 @@ try {
 "Built:"
 Get-ChildItem $dist -Recurse -File | ForEach-Object { "  " + $_.FullName.Substring($dist.Length + 1) }
 ""
-"Next: edit DEFAULT_INDEX in Mod Workshop+.js, run .\build.ps1, then:"
-"  npx wrangler pages deploy dist"
+"Deploy:  npx wrangler pages deploy dist"

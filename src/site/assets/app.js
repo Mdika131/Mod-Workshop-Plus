@@ -31,6 +31,14 @@
     render();
     try {
       const res = await fetch(INDEX_URL, { cache: "no-cache" });
+      const type = res.headers.get("content-type") || "";
+      if (!/json/i.test(type)) {
+        throw new Error(
+          "The workshop backend is not answering. Got " + (type || "no content-type") +
+          " instead of JSON, which means the /api functions are not running on this deployment. " +
+          "Check that the Pages build output directory is \"dist\" and that functions/ is in the repository."
+        );
+      }
       if (!res.ok) throw new Error("The index answered with " + res.status + ".");
       const data = await res.json();
       const mods = Array.isArray(data && data.mods) ? data.mods : [];

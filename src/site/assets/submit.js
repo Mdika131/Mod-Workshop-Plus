@@ -138,7 +138,14 @@
     setMsg("Uploading...");
     try {
       const res = await fetch("api/upload", { method: "POST", body });
-      const data = await res.json().catch(() => ({}));
+      const type = res.headers.get("content-type") || "";
+      const data = /json/i.test(type) ? await res.json().catch(() => ({})) : {};
+      if (res.status === 405) {
+        throw new Error(
+          "The upload endpoint is not available (405), so the Pages Functions are not running on this " +
+          "deployment. Check that the Pages build output directory is \"dist\" and that functions/ is in the repository."
+        );
+      }
       if (!res.ok) throw new Error(data.error || "The workshop answered with " + res.status + ".");
       setMsg(data.message || "Uploaded for review.");
       $("preview").textContent = JSON.stringify(data, null, 2);

@@ -16,14 +16,19 @@ free tier. If you ever get one, create a bucket, bind it as `MODS_BUCKET`, and t
 instead — nothing else changes.)
 
 ```
-src/
-  Mod Workshop+.js -> ../Mod Workshop+.js   the in-game panel
-  site/                       static pages + the functions behind /api/*
-  wrangler.jsonc              bindings and limits
-  package.json                wrangler scripts
-build.ps1 / build.sh          assemble dist/
-dist/                         what you deploy   (generated)
+functions/              the backend (/api/*, /mods/*, /icons/*), committed at the
+                        repo root: Cloudflare's Pages build looks for it HERE,
+                        not inside dist/
+src/site/               the pages and their scripts
+mod/Mod Workshop+.js    the in-game panel
+build.ps1 / build.sh    assemble dist/ from all of the above
+wrangler.jsonc          bindings and limits
+dist/                   what you deploy   (generated, gitignored)
 ```
+
+`functions/` lives at the root because Cloudflare's Pages build ("v2 root directory
+strategy") discovers it next to `wrangler.jsonc`. The build copies it into `dist/` too, so
+`wrangler pages deploy dist` and the dashboard's zip upload keep working.
 
 ## How a mod gets to a player
 

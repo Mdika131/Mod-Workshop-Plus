@@ -17,9 +17,9 @@
   if (window.MOD_WORKSHOP) return;
 
   // Replace with your workshop origin, or set window.MW_INDEX_URL before the game loads.
-  const DEFAULT_INDEX = "https://REPLACE-WITH-YOUR-PAGES-DOMAIN/api/mods";
+  const DEFAULT_INDEX = "https://mod-workshop-plus.pages.dev/api/mods";
   const INDEX_URL = window.MW_INDEX_URL ? String(window.MW_INDEX_URL) : DEFAULT_INDEX;
-  const UNCONFIGURED = /REPLACE-WITH-YOUR-PAGES-DOMAIN/.test(INDEX_URL);
+  const UNCONFIGURED = /mod-workshop-plus.pages.dev/.test(INDEX_URL);
 
   const PANEL_W = 310;
   const FAB_SIZE = 48;
