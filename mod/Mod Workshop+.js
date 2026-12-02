@@ -19,7 +19,9 @@
   // Replace with your workshop origin, or set window.MW_INDEX_URL before the game loads.
   const DEFAULT_INDEX = "https://mod-workshop-plus.pages.dev/api/mods";
   const INDEX_URL = window.MW_INDEX_URL ? String(window.MW_INDEX_URL) : DEFAULT_INDEX;
-  const UNCONFIGURED = /mod-workshop-plus.pages.dev/.test(INDEX_URL);
+  // only the unset placeholder counts as unconfigured: once the real domain is
+  // in here this must be false, or a working workshop announces itself broken
+  const UNCONFIGURED = /REPLACE-WITH-YOUR-PAGES-DOMAIN/.test(INDEX_URL) || !/^https:\/\//i.test(INDEX_URL);
 
   const PANEL_W = 310;
   const FAB_SIZE = 48;
