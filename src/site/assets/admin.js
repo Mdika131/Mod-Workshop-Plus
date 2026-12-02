@@ -1,0 +1,156 @@
+/* Review queue page. Talks to /api/pending and /api/moderate with the
+ * moderator token from MOD_TOKEN, which never leaves this browser. */
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const TOKEN_KEY = "workshop-mod-token";
+
+  function setMsg(text, isError) {
+    const el = $("msg");
+    el.textContent = text || "";
+    el.className = "status" + (isError ? " error" : "");
+  }
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&" + { "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "#39" }[c] + ";");
+  const kb = (n) => (!n ? "?" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+
+  async function api(path, options) {
+    const token = localStorage.getItem(TOKEN_KEY) || "";
+    const res = await fetch(path, {
+      ...(options || {}),
+      headers: { ...(options && options.headers), authorization: "Bearer " + token },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "The workshop answered with " + res.status + ".");
+    return data;
+  }
+
+  function signals(entry) {
+    const chips = [];
+    if (Array.isArray(entry.signals) && entry.signals.length) {
+      entry.signals.forEach((s) => chips.push('<span class="chip" data-kind="signal">' + esc(s) + "</span>"));
+    } else {
+      chips.push('<span class="chip">no suspicious patterns matched</span>');
+    }
+    chips.push('<span class="chip" data-kind="size">' + esc(kb(entry.size)) + "</span>");
+    if (entry.uploadedAt) chips.push('<span class="chip">' + esc(String(entry.uploadedAt).slice(0, 10)) + "</span>");
+    return '<div class="chips">' + chips.join("") + "</div>";
+  }
+
+  function renderPending(list) {
+    const box = $("pending");
+    box.innerHTML = "";
+    if (!list.length) {
+      box.innerHTML = '<p class="empty">Nothing waiting. Uploads appear here the moment a creator sends one.</p>';
+      return;
+    }
+    list.forEach((entry) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML =
+        '<div class="card-head"><div>' +
+        '<div class="card-title">' + esc(entry.name) + '</div>' +
+        '<div class="card-sub">by ' + esc(entry.author || "Unknown") + " · " + esc(entry.category || "other") + "</div>" +
+        "</div></div>" +
+        '<div class="card-body">' + esc(entry.description) + "</div>" +
+        signals(entry) +
+        '<p class="hash">sha256 ' + esc(entry.sha256) + "</p>" +
+        '<div class="card-actions">' +
+        '<button class="btn btn-quiet" data-act="read">Read the code</button>' +
+        '<button class="btn btn-primary" data-act="approve">Approve</button>' +
+        '<button class="btn btn-danger" data-act="reject">Reject</button>' +
+        "</div>";
+      card.querySelector('[data-act="read"]').onclick = async () => {
+        setMsg("Opening the file for review...");
+        try {
+          const token = localStorage.getItem(TOKEN_KEY) || "";
+          const res = await fetch("api/pending-file?id=" + encodeURIComponent(entry.id + ".js"), {
+            headers: { authorization: "Bearer " + token },
+          });
+          if (!res.ok) throw new Error("Could not read it (" + res.status + ").");
+          const text = await res.text();
+          const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+          const w = window.open(url, "_blank");
+          if (w) w.document.title = entry.id + ".js (review copy)";
+          else window.location.href = url;
+          setMsg("Opened a read-only copy. It is .txt so it cannot run.");
+        } catch (e) {
+          setMsg(String((e && e.message) || e), true);
+        }
+      };
+      card.querySelector('[data-act="approve"]').onclick = () => act("approve", entry);
+      card.querySelector('[data-act="reject"]').onclick = () => act("reject", entry);
+      box.appendChild(card);
+    });
+  }
+
+  function renderPublished(list) {
+    const box = $("published");
+    box.innerHTML = "";
+    if (!list.length) {
+      box.innerHTML = '<p class="empty">The workshop is empty.</p>';
+      return;
+    }
+    list.forEach((m) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML =
+        '<div class="card-head"><div>' +
+        '<div class="card-title">' + esc(m.name) + '</div>' +
+        '<div class="card-sub">by ' + esc(m.author || "Unknown") + " · " + esc(m.category || "other") + " · updated " + esc(m.updated || "?") + "</div>" +
+        '</div></div><div class="card-actions">' +
+        '<a class="btn btn-quiet" href="' + esc(String(m.file || "")) + '" rel="noopener">Open the file</a> ' +
+        '<button class="btn btn-danger" data-act="remove">Remove</button>' +
+        "</div>";
+      card.querySelector('[data-act="remove"]').onclick = () =>
+        act("remove", m).catch((e) => setMsg(String((e && e.message) || e), true));
+      box.appendChild(card);
+    });
+  }
+
+  async function act(action, entry) {
+    const what = action === "approve" ? "Approve and publish " + entry.name + "?" : action === "reject" ? "Reject and delete " + entry.name + "?" : "Remove " + entry.name + " from the workshop and delete its file?";
+    if (!window.confirm(what + "\n\nApproval is not a safety review.")) return;
+    try {
+      const data = await api("api/moderate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action, id: entry.id }),
+      });
+      setMsg(data.message || "Done.");
+      await reload();
+    } catch (e) {
+      setMsg(String((e && e.message) || e), true);
+    }
+  }
+
+  async function reload() {
+    try {
+      const [pending, index] = await Promise.all([api("api/pending"), api("api/mods")]);
+      renderPending(Array.isArray(pending.pending) ? pending.pending : []);
+      renderPublished(Array.isArray(index.mods) ? index.mods : []);
+      setMsg("Loaded. " + (pending.pending || []).length + " waiting, " + (index.mods || []).length + " published.");
+    } catch (e) {
+      setMsg(String((e && e.message) || e), true);
+      $("pending").innerHTML = "";
+      $("published").innerHTML = "";
+    }
+  }
+
+  $("save-token").onclick = () => {
+    const t = $("f-token").value.trim();
+    if (!t) return;
+    localStorage.setItem(TOKEN_KEY, t);
+    $("f-token").value = "";
+    setMsg("Token saved in this browser. Reload the queues.");
+  };
+  $("forget-token").onclick = () => {
+    localStorage.removeItem(TOKEN_KEY);
+    setMsg("Token removed from this browser.");
+  };
+  $("reload").onclick = reload;
+
+  if (localStorage.getItem(TOKEN_KEY)) reload();
+  else setMsg("Save the moderator token to load the queues.");
+})();

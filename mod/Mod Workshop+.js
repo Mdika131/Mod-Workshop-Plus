@@ -1,0 +1,365 @@
+/*
+ * Mod Workshop+ for NaBlooLife.
+ *
+ * Adds a draggable FAB that opens a panel
+ * with a mod index fetch, search, categories, detail view, hash verification
+ * and install. Installs go through the game's own FL_MODS_USER API, so this
+ * file never touches modloader.js, mod-workshop.js or mods.js, and never
+ * touches the main menu.
+ *
+ * Setup: set DEFAULT_INDEX below to your workshop address (the Pages URL that
+ * serves this file) and the panel is live. Any <origin>/api/mods responding
+ * with { "mods": [ { id, name, file, ... } ] } works.
+ */
+(() => {
+  "use strict";
+  console.log("[mw-fab] script parsed");
+  if (window.MOD_WORKSHOP) return;
+
+  // Replace with your workshop origin, or set window.MW_INDEX_URL before the game loads.
+  const DEFAULT_INDEX = "https://REPLACE-WITH-YOUR-PAGES-DOMAIN/api/mods";
+  const INDEX_URL = window.MW_INDEX_URL ? String(window.MW_INDEX_URL) : DEFAULT_INDEX;
+  const UNCONFIGURED = /REPLACE-WITH-YOUR-PAGES-DOMAIN/.test(INDEX_URL);
+
+  const PANEL_W = 310;
+  const FAB_SIZE = 48;
+  const FAB_GAP = 10;
+
+  const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
+
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"']/g, (c) => "&" + { "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "#39" }[c] + ";");
+  const installedList = () => (window.FL_MODS_USER && FL_MODS_USER.list ? FL_MODS_USER.list() : []);
+  const isInstalled = (item) => installedList().some((m) => m && m.src === item.file);
+
+  /* The index is data. An entry that cannot name a plain https file (or a
+   * localhost one, for development) is not installable and is dropped here
+   * rather than reaching the loader. */
+  const safeFile = (url) => {
+    const u = String(url || "");
+    if (/^https:\/\//i.test(u)) return u;
+    if (/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//i.test(u)) return u;
+    return "";
+  };
+  const FALLBACK_ICON =
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="8" fill="#242429"/><path d="M12 18h12M18 12v12" stroke="#9aa0a8" stroke-width="2" stroke-linecap="round"/></svg>');
+  const iconSrc = (m) => (safeFile(m.icon) ? safeFile(m.icon) : FALLBACK_ICON);
+
+  let fab, panel, panelBody, panelTitle;
+
+  function el(tag, style, props) {
+    const e = document.createElement(tag);
+    if (style) Object.assign(e.style, style);
+    if (props) for (const k in props) e[k] = props[k];
+    return e;
+  }
+
+  function buildUI() {
+    fab = el("button", {
+      position: "fixed", zIndex: 2147483000, right: "14px", bottom: "90px",
+      width: FAB_SIZE + "px", height: FAB_SIZE + "px", borderRadius: "50%",
+      border: "none", background: "#222", color: "#fff", fontSize: "22px",
+      lineHeight: FAB_SIZE + "px", textAlign: "center", padding: "0",
+      cursor: "grab", boxShadow: "0 2px 10px rgba(0,0,0,.45)",
+      touchAction: "none", userSelect: "none",
+    }, { id: "mwFab", type: "button", textContent: "\u{1F9E9}" });
+    fab.setAttribute("aria-label", "Mod Workshop");
+
+    panel = el("div", {
+      position: "fixed", zIndex: 2147483000, right: "14px", bottom: "148px",
+      width: PANEL_W + "px", maxHeight: "78vh", overflow: "hidden",
+      display: "none", flexDirection: "column",
+      background: "#1b1b1fee", backdropFilter: "blur(2px)", color: "#fff",
+      borderRadius: "12px", boxShadow: "0 4px 20px rgba(0,0,0,.55)",
+      fontFamily: "system-ui, sans-serif", fontSize: "13px",
+    }, { id: "mwPanel" });
+
+    const header = el("div", {
+      display: "flex", alignItems: "center", justifyContent: "space-between",
+      padding: "8px 8px 8px 12px",
+      borderBottom: "1px solid rgba(255,255,255,.08)", flexShrink: "0",
+    });
+    panelTitle = el("div", { fontWeight: "bold", fontSize: "14px" }, { textContent: "Mod Workshop" });
+    const closeBtn = el("button", {
+      background: "transparent", border: "none", color: "#fff",
+      cursor: "pointer", padding: "0", fontSize: "22px", lineHeight: "1",
+      minWidth: "40px", minHeight: "40px",
+    }, { type: "button", textContent: "\u00D7" });
+    closeBtn.setAttribute("aria-label", "Close");
+    closeBtn.onclick = () => togglePanel(false);
+    header.appendChild(panelTitle);
+    header.appendChild(closeBtn);
+
+    panelBody = el("div", { flex: "1", overflowY: "auto", padding: "8px 10px" }, { id: "mwBody" });
+    panel.appendChild(header);
+    panel.appendChild(panelBody);
+    document.body.appendChild(panel);
+    document.body.appendChild(fab);
+
+    fab.addEventListener("click", () => {
+      if (fab.dataset.dragged === "1") { fab.dataset.dragged = "0"; return; }
+      togglePanel();
+    });
+
+    let dragging = false, offX = 0, offY = 0;
+    fab.addEventListener("pointerdown", (e) => {
+      dragging = true; fab.dataset.dragged = "0"; fab.style.cursor = "grabbing";
+      const r = fab.getBoundingClientRect();
+      offX = e.clientX - r.left; offY = e.clientY - r.top;
+      fab.setPointerCapture(e.pointerId);
+    });
+    fab.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      fab.dataset.dragged = "1";
+      const x = e.clientX - offX, y = e.clientY - offY;
+      const left = Math.max(4, Math.min(innerWidth - FAB_SIZE - 4, x));
+      const top = Math.max(4, Math.min(innerHeight - FAB_SIZE - 4, y));
+      fab.style.left = left + "px"; fab.style.top = top + "px";
+      fab.style.right = "auto"; fab.style.bottom = "auto";
+      if (panel.style.display !== "none") positionPanel(left, top);
+    });
+    fab.addEventListener("pointerup", () => { dragging = false; fab.style.cursor = "grab"; });
+    fab.addEventListener("pointercancel", () => { dragging = false; fab.style.cursor = "grab"; });
+  }
+
+  function positionPanel(fabLeft, fabTop) {
+    const panelH = panel.offsetHeight || 400;
+    let top = fabTop - panelH - FAB_GAP;
+    if (top < 4) top = fabTop + FAB_SIZE + FAB_GAP;
+    if (top + panelH > innerHeight - 4) top = Math.max(4, innerHeight - panelH - 4);
+    const left = Math.max(4, Math.min(innerWidth - PANEL_W - 4, fabLeft));
+    panel.style.left = left + "px"; panel.style.top = top + "px";
+    panel.style.right = "auto"; panel.style.bottom = "auto";
+  }
+
+  function togglePanel(force) {
+    const open = force === undefined ? panel.style.display === "none" : force;
+    if (!open) { panel.style.display = "none"; return; }
+    panel.style.display = "flex";
+    const r = fab.getBoundingClientRect();
+    positionPanel(r.left, r.top);
+    if (S.view === "detail" && S.currentId) renderDetail(S.currentId);
+    else if (!S.mods && !S.loading && !S.error) loadIndex();
+    else renderList();
+  }
+
+  async function loadIndex() {
+    S.loading = true; S.error = null; renderList();
+    try {
+      const res = await fetch(INDEX_URL, { cache: "no-cache" });
+      if (!res.ok) throw new Error("The index answered with " + res.status + ".");
+      const data = await res.json();
+      const all = Array.isArray(data && data.mods) ? data.mods : [];
+      const kept = all.filter((m) => m && m.id && m.name && safeFile(m.file));
+      if (kept.length !== all.length) console.warn("[mw-fab] dropped " + (all.length - kept.length) + " bad entries");
+      S.mods = kept;
+    } catch (e) {
+      S.error = String((e && e.message) || e) || "Unknown error.";
+      S.mods = null;
+    } finally {
+      S.loading = false; renderList();
+    }
+  }
+
+  function filtered() {
+    const q = S.query.trim().toLowerCase();
+    return (S.mods || []).filter((m) => {
+      if (S.category !== "all" && (m.category || "other") !== S.category) return false;
+      if (!q) return true;
+      return [m.name, m.author, m.description].filter(Boolean).join(" ").toLowerCase().includes(q);
+    });
+  }
+
+  const BTN_CSS = "all:unset;box-sizing:border-box;cursor:pointer;font-family:inherit;color:inherit;font-size:inherit;text-align:left";
+  const ROW_CSS = BTN_CSS + ";display:flex;align-items:center;gap:8px;padding:8px 4px;min-height:48px;width:100%;border-bottom:1px solid rgba(255,255,255,.06)";
+
+  function renderList() {
+    if (!panelBody) return;
+    panelTitle.textContent = "Mod Workshop";
+    const parts = [];
+
+    parts.push('<input id="mwSearch" placeholder="Search mods" spellcheck="false" autocomplete="off" value="' + esc(S.query) + '"' +
+      ' style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid rgba(255,255,255,.15);border-radius:7px;font:inherit;font-size:13px;background:#2a2a2e;color:#fff;margin-bottom:6px">');
+
+    if (UNCONFIGURED) {
+      parts.push('<div style="padding:10px;font-size:12px;line-height:1.5">' +
+        "This workshop is not pointed at an index yet. Set DEFAULT_INDEX in Mod Workshop+.js to your " +
+        "workshop address (the Pages URL serving this file) and reinstall the mod.</div>");
+      panelBody.innerHTML = parts.join("");
+      bindListEvents();
+      return;
+    }
+
+    if (S.mods) {
+      const cats = ["all", ...new Set(S.mods.map((m) => m.category || "other"))];
+      parts.push('<div style="display:flex;gap:5px;overflow-x:auto;margin-bottom:6px;padding-bottom:2px">');
+      cats.forEach((c) => {
+        const on = S.category === c;
+        parts.push('<button type="button" data-cat="' + esc(c) + '" style="flex:none;padding:5px 11px;border:0;border-radius:12px;font:inherit;font-size:12px;cursor:pointer;text-transform:capitalize;min-height:28px;background:' +
+          (on ? "#e2401f" : "rgba(255,255,255,.12)") + ";color:" + (on ? "#fff" : "inherit") + '">' + esc(c) + '</button>');
+      });
+      parts.push("</div>");
+    }
+
+    if (S.loading) {
+      parts.push('<div style="padding:18px;text-align:center;opacity:.7">Loading mods...</div>');
+    } else if (S.error) {
+      parts.push('<div style="padding:10px;font-size:12px">Could not reach the workshop. ' + esc(S.error) +
+        '<button type="button" id="mwRetry" style="display:block;width:100%;margin-top:8px;padding:9px;border:0;border-radius:7px;background:rgba(255,255,255,.15);color:#fff;font:inherit;cursor:pointer">Try again</button></div>');
+    } else {
+      const list = filtered();
+      if (!list.length) {
+        parts.push('<div style="padding:18px;text-align:center;opacity:.7">' +
+          (S.query || S.category !== "all" ? "No mods match." : "The workshop is empty.") + '</div>');
+      } else {
+        list.forEach((m) => {
+          const on = isInstalled(m);
+          parts.push('<button type="button" data-open="' + esc(m.id) + '" style="' + ROW_CSS + '">' +
+            '<img src="' + esc(iconSrc(m)) + '" alt="" style="width:26px;height:26px;object-fit:contain;flex-shrink:0" onerror="this.onerror=null;this.src=\'' + FALLBACK_ICON + '\'">' +
+            '<div style="flex:1;min-width:0">' +
+            '<div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.name) + '</div>' +
+            '<div style="font-size:11px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.author || "Unknown") + ' · ' + esc(m.category || "other") + (on ? ' · Installed' : '') + '</div>' +
+            '</div></button>');
+        });
+      }
+    }
+
+    parts.push('<div style="margin-top:14px;padding:9px;border-radius:7px;background:rgba(226,64,31,.14);font-size:10px;line-height:1.45;opacity:.95">' +
+      "Mods are plain .js files that run with the same power as the game. Nobody here checks them for safety. " +
+      "Only install code from people you trust.</div>");
+
+    panelBody.innerHTML = parts.join("");
+    bindListEvents();
+  }
+
+  function bindListEvents() {
+    const q = panelBody.querySelector("#mwSearch");
+    if (q) {
+      q.oninput = () => {
+        S.query = q.value;
+        renderList();
+        const nq = panelBody.querySelector("#mwSearch");
+        if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
+      };
+    }
+    panelBody.querySelectorAll("[data-cat]").forEach((b) => { b.onclick = () => { S.category = b.dataset.cat; renderList(); }; });
+    panelBody.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => { S.view = "detail"; S.currentId = b.dataset.open; renderDetail(S.currentId); }; });
+    const r = panelBody.querySelector("#mwRetry");
+    if (r) r.onclick = () => loadIndex();
+  }
+
+  function renderDetail(id) {
+    if (!panelBody) return;
+    const m = (S.mods || []).find((x) => x.id === id);
+    if (!m) { S.view = "list"; return renderList(); }
+    panelTitle.textContent = "Mod";
+    const on = isInstalled(m);
+    const parts = [];
+
+    parts.push('<button type="button" id="mwBack" style="' + BTN_CSS + ';padding:6px 4px;font-size:12px;opacity:.8">\u2190 Back to list</button>');
+    parts.push('<div style="display:flex;gap:10px;align-items:center;margin:8px 0 10px">' +
+      '<img src="' + esc(iconSrc(m)) + '" alt="" style="width:40px;height:40px;object-fit:contain" onerror="this.onerror=null;this.src=\'' + FALLBACK_ICON + '\'">' +
+      '<div style="min-width:0"><div style="font-weight:600;font-size:14px">' + esc(m.name) + '</div>' +
+      '<div style="font-size:11px;opacity:.65">by ' + esc(m.author || "Unknown") + '</div></div></div>');
+    parts.push('<div style="font-size:11px;opacity:.5;text-transform:uppercase;margin:10px 0 4px">About</div>');
+    parts.push('<div style="font-size:12px;line-height:1.5">' + esc(m.description || "No description.") + '</div>');
+    parts.push('<div style="font-size:11px;opacity:.5;text-transform:uppercase;margin:10px 0 4px">Details</div>');
+    parts.push('<div style="font-size:12px;line-height:1.6">Category: ' + esc(m.category || "other") +
+      (m.updated ? '<br>Updated: ' + esc(m.updated) : '') +
+      (m.size ? '<br>Size: ' + esc(m.size >= 1048576 ? (m.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(m.size / 1024)) + " KB") : '') +
+      '</div>');
+
+    if (on) {
+      parts.push('<div style="margin-top:12px;padding:9px;border-radius:7px;background:rgba(51,178,73,.15);font-size:12px;text-align:center">Installed. It loads by itself every time the game starts.</div>');
+    } else {
+      parts.push('<button type="button" id="mwInstall" style="display:block;width:100%;margin-top:12px;padding:11px;border:0;border-radius:7px;background:#33b249;color:#fff;font:800 13px system-ui,sans-serif;cursor:pointer;min-height:44px">Install this mod</button>');
+    }
+    if (m.sha256) {
+      parts.push('<button type="button" id="mwVerify" style="' + BTN_CSS + ';margin-top:10px;font-size:11px;opacity:.75;text-decoration:underline">Check the file matches its recorded hash</button>');
+      parts.push('<div id="mwVerifyOut" style="font-size:11px;opacity:.7;margin-top:6px;line-height:1.4"></div>');
+    }
+
+    parts.push('<div style="margin-top:12px;padding:9px;border-radius:7px;background:rgba(226,64,31,.14);font-size:10px;line-height:1.45;opacity:.95">' +
+      "Mods are plain .js files that run with the same power as the game: they can read and change your save. " +
+      "Nobody vouches for this file. Only install code from people you trust.</div>");
+
+    panelBody.innerHTML = parts.join("");
+    panelBody.scrollTop = 0;
+
+    const back = panelBody.querySelector("#mwBack");
+    if (back) back.onclick = () => { S.view = "list"; S.currentId = null; renderList(); };
+    const inst = panelBody.querySelector("#mwInstall");
+    if (inst) inst.onclick = () => install(m);
+    const ver = panelBody.querySelector("#mwVerify");
+    if (ver) ver.onclick = () => verifyHash(m);
+  }
+
+  function install(m) {
+    const file = safeFile(m.file);
+    if (!file) return flash("That entry has no usable file link.");
+    if (!window.FL_MODS_USER || !FL_MODS_USER.add) return flash("The Mod Loader is not ready. Try again in a moment.");
+    if (isInstalled(m)) return flash("That mod is already installed.");
+    try {
+      const id = FL_MODS_USER.add({ name: m.name, src: file });
+      renderDetail(m.id);
+      // the game only reads FL_MODS_USER on boot, so pull it in now too
+      if (id && FL_MODS_USER.inject) {
+        Promise.resolve(FL_MODS_USER.inject({ id, src: file })).catch(() => {});
+        flash("Installed and loaded. It also starts by itself next time.");
+      } else {
+        flash("Installed. It loads the next time the game starts.");
+      }
+    } catch (e) {
+      flash("Install failed: " + String((e && e.message) || e));
+    }
+  }
+
+  async function verifyHash(m) {
+    const out = panelBody.querySelector("#mwVerifyOut");
+    if (!out) return;
+    const file = safeFile(m.file);
+    if (!m.sha256 || !file) {
+      out.textContent = "Nothing to compare.";
+      return;
+    }
+    out.textContent = "Fetching the file...";
+    try {
+      const res = await fetch(file, { cache: "no-store" });
+      if (!res.ok) throw new Error("The file answered with " + res.status + ".");
+      const buf = await res.arrayBuffer();
+      const digest = await crypto.subtle.digest("SHA-256", buf);
+      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      out.textContent = hex === String(m.sha256).toLowerCase()
+        ? "Matches the hash recorded when the mod was approved."
+        : "Does not match. Recorded " + String(m.sha256).slice(0, 12) + "..., the file is " + hex.slice(0, 12) + "...";
+    } catch (e) {
+      out.textContent = "Could not check: " + String((e && e.message) || e);
+    }
+  }
+
+  function flash(text) {
+    const n = el("div", {
+      position: "fixed", left: "50%", bottom: "20px", transform: "translateX(-50%)",
+      background: "#222", color: "#fff", padding: "9px 14px", borderRadius: "8px",
+      fontSize: "12px", zIndex: 2147483001, boxShadow: "0 2px 10px rgba(0,0,0,.45)",
+      maxWidth: "80vw", textAlign: "center",
+    }, { textContent: text });
+    document.body.appendChild(n);
+    setTimeout(() => n.remove(), 2200);
+  }
+
+  function boot() {
+    if (!document.body) return setTimeout(boot, 60);
+    if (document.getElementById("mwFab")) return;
+    try {
+      buildUI();
+      console.log("[mw-fab] FAB inserted, index at " + INDEX_URL);
+    } catch (e) {
+      console.warn("[mw-fab] buildUI failed", e);
+    }
+  }
+
+  window.MOD_WORKSHOP = { open: () => togglePanel(true), close: () => togglePanel(false), reload: loadIndex, state: S, indexUrl: INDEX_URL };
+  boot();
+})();

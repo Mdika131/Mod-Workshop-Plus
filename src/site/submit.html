@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Submit a mod · NaBlooLife Mod Workshop</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-name">NaBlooLife Mod Workshop</span>
+    <span class="brand-sub">Upload a mod from your device</span>
+  </div>
+  <nav class="topnav" aria-label="Main">
+    <a href="index.html">Browse</a>
+    <a href="submit.html" aria-current="page">Submit a mod</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="form-grid">
+    <div class="drop" id="drop">
+      <img class="drop-icon" src="assets/placeholder.svg" alt="" aria-hidden="true">
+      <label class="field drop-label" for="f-file">
+        <span class="field-label">Your mod (.js file)</span>
+        <input id="f-file" type="file" accept=".js,text/javascript,application/javascript" autocomplete="off">
+      </label>
+      <p class="drop-hint" id="drop-hint">Drop a .js file here, or pick one from your device.</p>
+    </div>
+
+    <label class="field">
+      <span class="field-label">Mod name</span>
+      <input id="f-name" type="text" placeholder="Yearly Tax Event" autocomplete="off">
+      <span class="field-label">The name also becomes the file name, like yearly-tax-event.js, so pick one nobody has used.</span>
+    </label>
+    <label class="field">
+      <span class="field-label">Author (your handle)</span>
+      <input id="f-author" type="text" placeholder="your handle" autocomplete="off">
+    </label>
+    <label class="field">
+      <span class="field-label">Description</span>
+      <textarea id="f-desc" placeholder="What the mod does, in one or two sentences."></textarea>
+    </label>
+    <label class="field">
+      <span class="field-label">Category</span>
+      <select id="f-cat">
+        <option value="events">events</option>
+        <option value="careers">careers</option>
+        <option value="gameplay">gameplay</option>
+        <option value="ui">ui</option>
+        <option value="graphics">graphics</option>
+        <option value="content">content</option>
+        <option value="cheats">cheats</option>
+        <option value="other" selected>other</option>
+      </select>
+    </label>
+    <label class="field">
+      <span class="field-label">Icon (optional, .png .jpg .webp .gif)</span>
+      <input id="f-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif" autocomplete="off">
+    </label>
+
+    <div>
+      <span class="field-label">Entry preview</span>
+      <pre id="preview" class="preview">Pick a file to see what players will see.</pre>
+    </div>
+
+    <p id="msg" class="status" role="status" aria-live="polite"></p>
+
+    <button id="send" class="btn btn-primary" type="button" disabled>Upload for review</button>
+
+    <div class="notice" role="note">
+      <strong>What happens next.</strong>
+      Your file is stored unapproved and is invisible to players. A moderator reads it first, and
+      once it is approved it appears on the browse page and inside the game's mod workshop.
+      The file's SHA-256 is recorded now, so players can check that the file they install is the
+      one that was approved. If a mod is a cheat, a fork, or a re-upload, say so in the description.
+    </div>
+
+    <div class="notice" role="note">
+      <strong>A warning about mods.</strong>
+      A mod runs with the same power as the game. It can read the player's save, and it can change
+      or exfiltrate it. That is true of every workshop, including this one. Approval here only
+      means a human read the file, not that the file is safe.
+    </div>
+
+    <p class="muted">
+      Limits: 1 MB of code, 512 KB of icon, UTF-8 text only. To update a mod you already uploaded,
+      upload it again under a new name, or ask a moderator to replace it.
+    </p>
+  </div>
+</main>
+
+<script src="assets/submit.js"></script>
+</body>
+</html>

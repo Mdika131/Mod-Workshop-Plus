@@ -1,0 +1,16 @@
+{
+  "name": "nabloolife-mod-workshop",
+  "compatibility_date": "2024-11-01",
+  "pages_build_output_dir": "dist",
+  "vars": {
+    "PUBLIC_BASE": "",
+    "MAX_UPLOAD_BYTES": "1048576",
+    "ICON_MAX_BYTES": "524288"
+  },
+  "kv_namespaces": [
+    { "binding": "MOD_STORE", "id": "bc953c3ed3ed465984f3d43871609410" }
+  ],
+  "r2_buckets": [
+    { "binding": "MODS_BUCKET", "bucket_name": "nabloo-mods" }
+  ]
+}

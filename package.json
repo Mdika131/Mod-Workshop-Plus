@@ -1,0 +1,15 @@
+{
+  "name": "nabloolife-mod-workshop",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "NaBlooLife Mod Workshop: creators upload mods from their device, players install them in game.",
+  "scripts": {
+    "build": "powershell -ExecutionPolicy Bypass -File ./build.ps1",
+    "dev": "wrangler pages dev dist",
+    "deploy": "wrangler pages deploy dist"
+  },
+  "devDependencies": {
+    "wrangler": "^3.90.0"
+  }
+}

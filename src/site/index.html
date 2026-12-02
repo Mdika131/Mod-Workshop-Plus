@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NaBlooLife Mod Workshop</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-name">NaBlooLife Mod Workshop</span>
+    <span class="brand-sub">Community mods for the in-game loader</span>
+  </div>
+  <nav class="topnav" aria-label="Main">
+    <a href="index.html" aria-current="page">Browse</a>
+    <a href="submit.html">Submit a mod</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="notice" role="note">
+    <strong>Read this before you install anything.</strong>
+    Every mod here runs with the same power as the game itself: it can read and change your save,
+    your money, your characters, anything on the screen. The developer of NaBlooLife does not review
+    these files. A moderator only checks that an upload is what it claims to be, and that is not a
+    safety guarantee. Only install code from people you trust.
+  </div>
+
+  <section class="controls" aria-label="Search and filters">
+    <label class="field">
+      <span class="field-label">Search</span>
+      <input id="q" type="search" placeholder="Name, author, or description" autocomplete="off">
+    </label>
+    <button id="reload" class="btn btn-quiet" type="button">Reload index</button>
+    <div id="cats" class="cats" role="group" aria-label="Categories"></div>
+  </section>
+
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+  <ul id="list" class="list" aria-label="Mods"></ul>
+
+  <section id="detail" class="detail" hidden aria-labelledby="detail-title">
+    <button id="back" class="btn btn-quiet" type="button">Back to list</button>
+    <h2 id="detail-title"></h2>
+    <p id="detail-author" class="muted"></p>
+    <p id="detail-desc"></p>
+    <dl class="meta">
+      <dt>Category</dt><dd id="detail-cat"></dd>
+      <dt>File</dt><dd><a id="detail-file" href="#" rel="noopener"></a></dd>
+      <dt>Updated</dt><dd id="detail-updated"></dd>
+      <dt>Integrity</dt><dd id="detail-integrity">Not checked</dd>
+    </dl>
+    <div class="actions">
+      <button id="detail-install" class="btn btn-primary" type="button">Copy install link</button>
+      <button id="detail-check" class="btn btn-quiet" type="button">Verify file hash</button>
+    </div>
+    <p class="note" id="detail-trust">
+      This file is a plain .js that runs with the same access as the game. Nobody vouches for it.
+      If you do not know the author, do not install it.
+    </p>
+  </section>
+
+  <footer class="foot">
+    <p class="muted">
+      Mods are stored here as plain .js files and served to the game's mod loader.
+      Submissions sit in a review queue before they appear above.
+    </p>
+  </footer>
+</main>
+
+<script src="assets/app.js"></script>
+</body>
+</html>

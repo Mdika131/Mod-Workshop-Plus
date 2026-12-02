@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review queue · NaBlooLife Mod Workshop</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-name">Review queue</span>
+    <span class="brand-sub">Moderator only</span>
+  </div>
+  <nav class="topnav" aria-label="Main">
+    <a href="index.html">Browse</a>
+    <a href="submit.html">Submit a mod</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="notice" role="note">
+    <strong>Approval is not a safety review.</strong>
+    The signals below are hints, not proof: a mod can hide anything it wants inside a string.
+    Read the file, not just the description. Approving publishes the file to players with your
+    name behind the decision.
+  </div>
+
+  <section class="controls" aria-label="Moderator token">
+    <label class="field">
+      <span class="field-label">Moderator token</span>
+      <input id="f-token" type="password" placeholder="set as MOD_TOKEN in the Worker" autocomplete="off">
+    </label>
+    <button id="save-token" class="btn btn-quiet" type="button">Save token</button>
+    <button id="forget-token" class="btn btn-quiet" type="button">Forget token</button>
+    <button id="reload" class="btn btn-quiet" type="button">Reload</button>
+  </section>
+
+  <div id="msg" class="status" role="status" aria-live="polite"></div>
+
+  <h2>Waiting for review</h2>
+  <div id="pending" class="stack"></div>
+
+  <h2>Published</h2>
+  <div id="published" class="stack"></div>
+</main>
+
+<script src="assets/admin.js"></script>
+</body>
+</html>

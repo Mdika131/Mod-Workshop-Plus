@@ -1,0 +1,326 @@
+/* Shared helpers for the Mod Workshop backend.
+ * Nothing in here is routed: files starting with "_" are not exposed by Pages.
+ */
+
+const MAX_BYTES_DEFAULT = 1024 * 1024;
+const ICON_MAX_BYTES = 512 * 1024;
+const ICON_MAX_BYTES_DEFAULT = ICON_MAX_BYTES;
+const CATEGORIES = ["events", "careers", "gameplay", "ui", "graphics", "content", "cheats", "other"];
+
+const CORS_HEADERS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, HEAD, OPTIONS, POST",
+  "access-control-allow-headers": "content-type, authorization",
+  "access-control-max-age": "86400",
+};
+
+export function json(data, init) {
+  const headers = new Headers(init && init.headers);
+  headers.set("content-type", "application/json; charset=utf-8");
+  return new Response(JSON.stringify(data, null, 2), { ...(init || {}), headers });
+}
+
+export function ok(data, init) {
+  return json({ ok: true, ...data }, init);
+}
+
+export function fail(status, message) {
+  return json({ ok: false, error: message }, { status });
+}
+
+export function withCors(res) {
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(CORS_HEADERS)) if (!headers.has(k)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+/* https is required in the wild: a mod pulled by <script src> over plain
+ * http is blocked as mixed content from an https page anyway. The exception
+ * is localhost, so `wrangler pages dev` and the local test server work. */
+export function safeUrl(url) {
+  const u = String(url || "");
+  if (!u) return "";
+  try {
+    const p = new URL(u);
+    if (p.protocol === "https:") return u;
+    if (p.protocol === "http:" && /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(p.hostname)) return u;
+  } catch {}
+  return "";
+}
+
+export const entryUrlOk = (url) => !!safeUrl(url);
+
+/* ------------------------------------------------------------------ limits */
+
+export function limits(env) {
+  const n = Number(env.MAX_UPLOAD_BYTES);
+  return Number.isFinite(n) && n > 0 ? n : MAX_BYTES_DEFAULT;
+}
+
+export function iconLimits(env) {
+  const n = Number(env.ICON_MAX_BYTES);
+  return Number.isFinite(n) && n > 0 ? n : ICON_MAX_BYTES_DEFAULT;
+}
+
+/* --------------------------------------------------------------- validation */
+
+export function slugify(s) {
+  return String(s || "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+export function cleanText(s, max) {
+  const t = String(s == null ? "" : s)
+    // strip control characters, they have no business in a listing
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .trim();
+  return t.length > max ? t.slice(0, max) : t;
+}
+
+const FILE_RE = /^[a-z0-9][a-z0-9-]{0,58}\.js$/i;
+const ICON_RE = /^[a-z0-9][a-z0-9-]{0,58}\.(png|jpe?g|webp|gif)$/i;
+
+/* Everything that ends up in the index is checked here, at the only door
+ * where it can be checked: before it is written. The readers (the site and
+ * the in-game panel) still re-check what they render, but the index must
+ * never hold an entry that could execute by itself. */
+export function validateDraft(fields, env) {
+  const errors = [];
+  const name = cleanText(fields.name, 80);
+  const author = cleanText(fields.author, 60);
+  const description = cleanText(fields.description, 2000);
+  const category = cleanText(fields.category, 24).toLowerCase();
+
+  if (name.length < 2) errors.push("Name is required (2 to 80 characters).");
+  if (author.length < 1) errors.push("Author is required.");
+  if (description.length < 10) errors.push("Describe the mod in at least 10 characters.");
+  if (!CATEGORIES.includes(category)) errors.push("Pick a category from the list.");
+
+  const id = slugify(name);
+  if (!/^[a-z0-9][a-z0-9-]{1,58}$/.test(id)) errors.push("Name has to produce a usable name for the file, like yearly-tax-event.");
+
+  return { ok: errors.length === 0, errors, draft: { id, name, author, description, category } };
+}
+
+/* Heuristics only. They exist to help the human who reviews an upload, never
+ * to auto-block: a mod can hide anything it wants inside a string. */
+export function scanCode(code) {
+  const signals = [];
+  const add = (label, re) => {
+    if (re.test(code)) signals.push(label);
+  };
+  add("talks to the network", /\bfetch\s*\(|XMLHttpRequest|\$\.ajax|navigator\.sendBeacon/i);
+  add("loads more scripts", /<script[^>]+src\s*=/i);
+  add("reads browser storage", /localStorage|sessionStorage|document\.cookie|indexedDB/i);
+  add("runs code from strings", /\beval\s*\(|new\s+Function\s*\(/);
+  add("rewrites the page", /document\.write\s*\(|innerHTML\s*=/);
+  add("decodes base64", /\batob\s*\(|\bbtoa\s*\(/);
+  add("mentions credentials", /password|passwd|passphrase|secret|api[_-]?key|bearer\s/i);
+  add("changes the save", /localStorage\.setItem|indexedDB|\.save\s*\(|writeFile/i);
+  return signals;
+}
+
+/* Uploaded .js has to actually be text. Encoded archives, minified binaries
+ * and byte-order-marked blobs are rejected here, before they are stored. */
+export async function readTextLimited(file, maxBytes) {
+  if (file.size > maxBytes) {
+    return { error: "That file is " + Math.ceil(file.size / 1024) + " KB. The limit is " + Math.ceil(maxBytes / 1024) + " KB." };
+  }
+  const buf = await file.arrayBuffer();
+  if (buf.byteLength > maxBytes) {
+    return { error: "That file is over the " + Math.ceil(maxBytes / 1024) + " KB limit." };
+  }
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+  } catch {
+    return { error: "That file is not UTF-8 text. A mod has to be a plain .js file." };
+  }
+  if (text.includes("\u0000")) return { error: "That file looks like a binary, not JavaScript." };
+  const sample = text.slice(0, 8192);
+  let ctrl = 0;
+  for (const ch of sample) {
+    const c = ch.charCodeAt(0);
+    if (c < 9 || (c > 13 && c < 32)) ctrl++;
+  }
+  if (sample.length && ctrl / sample.length > 0.05) {
+    return { error: "That file looks like a binary, not JavaScript." };
+  }
+  return { text, bytes: buf.byteLength };
+}
+
+export async function readImageLimited(file, maxBytes) {
+  if (file.size > maxBytes) {
+    return { error: "That icon is " + Math.ceil(file.size / 1024) + " KB. The limit is " + Math.ceil(maxBytes / 1024) + " KB." };
+  }
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  if (!ICON_RE.test("x." + ext)) {
+    return { error: "Icons have to be a .png, .jpg, .webp or .gif image. SVG is not accepted." };
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const types = {
+    png: [0x89, 0x50, 0x4e, 0x47],
+    jpg: [0xff, 0xd8, 0xff],
+    jpeg: [0xff, 0xd8, 0xff],
+    webp: null,
+    gif: [0x47, 0x49, 0x46, 0x38],
+  };
+  const want = types[ext];
+  if (want && (bytes.length < want.length || !want.every((b, i) => bytes[i] === b))) {
+    return { error: "That file is not really a " + ext + " image." };
+  }
+  if (ext === "webp" && !(String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP")) {
+    return { error: "That file is not really a WebP image." };
+  }
+  const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/gif";
+  return { bytes, ext, mime };
+}
+
+/* ---------------------------------------------------------------- storage */
+/* R2 is the nicer home, but it asks for a card on file even on the free tier.
+ * KV rides on the Workers free plan with no card, so mods and the index live
+ * there instead. Bind either one; R2 wins when both are present. Both are used
+ * through the same three calls, so nothing above this line has to care.
+ *
+ * KV is eventually consistent: a write can take up to a minute to show up in
+ * another request. For a human-moderated workshop that is irrelevant, but it
+ * is why the index is cached for seconds, not forever. */
+function r2like(kv) {
+  const toBytes = (v) =>
+    typeof v === "string" ? new TextEncoder().encode(v)
+      : v instanceof ArrayBuffer ? new Uint8Array(v)
+        : new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  return {
+    async put(key, value) { await kv.put(key, toBytes(value)); },
+    async get(key) {
+      const v = await kv.get(key, "arrayBuffer");
+      if (v == null) return null;
+      return { body: v, httpMetadata: {}, async text() { return new TextDecoder().decode(v); } };
+    },
+    async delete(key) { await kv.delete(key); },
+    async head(key) { return (await kv.get(key, "arrayBuffer")) == null ? null : { key }; },
+  };
+}
+
+export function store(env) {
+  if (env.MODS_BUCKET) return env.MODS_BUCKET;
+  if (env.MOD_STORE) return r2like(env.MOD_STORE);
+  return {
+    async get() { throw new Error("No storage is bound yet: add an R2 bucket (MODS_BUCKET) or a KV namespace (MOD_STORE) in the Pages project settings."); },
+    async put() { throw new Error("No storage is bound yet: add an R2 bucket (MODS_BUCKET) or a KV namespace (MOD_STORE) in the Pages project settings."); },
+    async delete() {},
+    async head() { return null; },
+  };
+}
+
+/* -------------------------------------------------------------- index store */
+
+export async function readIndex(env) {
+  const obj = await store(env).get("index.json");
+  if (!obj) return { version: 1, mods: [] };
+  try {
+    const data = JSON.parse(await obj.text());
+    if (!data || !Array.isArray(data.mods)) return { version: 1, mods: [] };
+    return { version: 1, mods: data.mods };
+  } catch {
+    return { version: 1, mods: [] };
+  }
+}
+
+export async function writeIndex(env, index) {
+  const body = JSON.stringify({ version: 1, mods: index.mods }, null, 2) + "\n";
+  await store(env).put("index.json", body);
+}
+
+export async function readPending(env) {
+  const obj = await store(env).get("pending.json");
+  if (!obj) return { version: 1, pending: [] };
+  try {
+    const data = JSON.parse(await obj.text());
+    if (!data || !Array.isArray(data.pending)) return { version: 1, pending: [] };
+    return { version: 1, pending: data.pending };
+  } catch {
+    return { version: 1, pending: [] };
+  }
+}
+
+export async function writePending(env, pending) {
+  const body = JSON.stringify({ version: 1, pending }, null, 2) + "\n";
+  await store(env).put("pending.json", body);
+}
+
+export function baseUrl(request, env) {
+  const b = cleanText(env.PUBLIC_BASE, 200).replace(/\/+$/, "");
+  if (b.startsWith("https://")) return b;
+  return new URL(request.url).origin;
+}
+
+/* --------------------------------------------------------------- moderation */
+
+export async function sha256Hex(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function digestsEqual(a, b) {
+  const [x, y] = await Promise.all([
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(a)),
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(b)),
+  ]);
+  const ax = new Uint8Array(x);
+  const ay = new Uint8Array(y);
+  let diff = 0;
+  for (let i = 0; i < ax.length; i++) diff |= ax[i] ^ ay[i];
+  return diff === 0;
+}
+
+/* The moderator token is the only key that can publish. It never leaves the
+ * backend: it is set as a Worker secret and only ever compared here. */
+export async function requireModerator(request, env) {
+  const token = cleanText(env.MOD_TOKEN, 400);
+  if (!token) {
+    return { status: 503, error: "No moderator token is configured for this workshop yet." };
+  }
+  const header = request.headers.get("authorization") || "";
+  const given = header.replace(/^Bearer\s+/i, "").trim();
+  if (!given || !(await digestsEqual(given, token))) {
+    return { status: 401, error: "That moderator token is not accepted." };
+  }
+  return null;
+}
+
+/* Best-effort burst protection per isolate. A real limiter wants KV or a
+ * Durable Object; see the README. */
+const hits = new Map();
+export function burstLimited(request, perMinute) {
+  const ip = request.headers.get("cf-connecting-ip") || "local";
+  const now = Date.now();
+  const rec = hits.get(ip);
+  if (!rec || now > rec.reset) {
+    // keep the map from growing forever inside a warm isolate
+    if (hits.size > 5000) hits.clear();
+    hits.set(ip, { reset: now + 60000, n: 1 });
+    return false;
+  }
+  rec.n++;
+  return rec.n > perMinute;
+}
+
+/* Uploads are only accepted from the workshop's own origin, so the form
+ * cannot be driven from some other page. */
+export function originAllowed(request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const host = new URL(request.url).host;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+export { CATEGORIES, FILE_RE, ICON_RE };
