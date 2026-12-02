@@ -31,8 +31,41 @@
 
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => "&" + { "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "#39" }[c] + ";");
-  const installedList = () => (window.FL_MODS_USER && FL_MODS_USER.list ? FL_MODS_USER.list() : []);
+
+  /* Two homes for what is installed. The full game build exposes its own
+   * loader (FL_MODS_USER, from mod-workshop.js) and that is used when it is
+   * there. Builds without it, such as the web build, have no user-mod store
+   * at all, so the workshop keeps its own list in localStorage and injects
+   * the scripts itself. Both are read here, so "Installed" means installed. */
+  const OWN_KEY = "mw-workshop-installed";
+  const ownList = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(OWN_KEY) || "[]");
+      return Array.isArray(v) ? v : [];
+    } catch { return []; }
+  };
+  const ownSave = (list) => { try { localStorage.setItem(OWN_KEY, JSON.stringify(list)); } catch {} };
+  const gameList = () => (window.FL_MODS_USER && FL_MODS_USER.list ? FL_MODS_USER.list() : []);
+  const installedList = () => [...gameList(), ...ownList()];
   const isInstalled = (item) => installedList().some((m) => m && m.src === item.file);
+
+  const injectMod = (id, src) => {
+    if (document.querySelector('script[data-mw-mod="' + id + '"]')) return true;
+    const s = document.createElement("script");
+    s.dataset.mwMod = id;
+    s.src = src;
+    s.async = false;
+    s.addEventListener("error", () => console.warn("[mw-fab] could not load", src));
+    document.head.append(s);
+    return true;
+  };
+
+  /* our own list has to load itself: the game only re-injects what it owns */
+  function loadOwn() {
+    ownList().forEach((m) => {
+      if (m && m.enabled !== false && m.src) injectMod(m.id, m.src);
+    });
+  }
 
   /* The index is data. An entry that cannot name a plain https file (or a
    * localhost one, for development) is not installable and is dropped here
@@ -300,18 +333,23 @@
   function install(m) {
     const file = safeFile(m.file);
     if (!file) return flash("That entry has no usable file link.");
-    if (!window.FL_MODS_USER || !FL_MODS_USER.add) return flash("The Mod Loader is not ready. Try again in a moment.");
     if (isInstalled(m)) return flash("That mod is already installed.");
     try {
-      const id = FL_MODS_USER.add({ name: m.name, src: file });
-      renderDetail(m.id);
-      // the game only reads FL_MODS_USER on boot, so pull it in now too
-      if (id && FL_MODS_USER.inject) {
-        Promise.resolve(FL_MODS_USER.inject({ id, src: file })).catch(() => {});
+      if (window.FL_MODS_USER && FL_MODS_USER.add) {
+        const id = FL_MODS_USER.add({ name: m.name, src: file });
+        // the game only reads its own list on boot, so pull it in now too
+        if (id && FL_MODS_USER.inject) Promise.resolve(FL_MODS_USER.inject({ id, src: file })).catch(() => {});
         flash("Installed and loaded. It also starts by itself next time.");
       } else {
-        flash("Installed. It loads the next time the game starts.");
+        // no built-in loader on this build: this workshop keeps the list
+        const list = ownList();
+        const id = "mw" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        list.push({ id, name: m.name, src: file, enabled: true, added: Date.now() });
+        ownSave(list);
+        injectMod(id, file);
+        flash("Installed and loaded. It also starts by itself next time.");
       }
+      renderDetail(m.id);
     } catch (e) {
       flash("Install failed: " + String((e && e.message) || e));
     }
@@ -356,6 +394,7 @@
     if (document.getElementById("mwFab")) return;
     try {
       buildUI();
+      loadOwn();
       console.log("[mw-fab] FAB inserted, index at " + INDEX_URL);
     } catch (e) {
       console.warn("[mw-fab] buildUI failed", e);
