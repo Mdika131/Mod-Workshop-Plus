@@ -140,7 +140,7 @@
     $("cats").innerHTML = "";
     setStatus("");
     $("detail").hidden = false;
-    document.title = m.name + " · NaBlooLife Mod Workshop";
+    document.title = m.name + " · NaBlooLife Mod Workshop+";
     $("detail-title").textContent = m.name;
     $("detail-author").textContent = "by " + (m.author || "Unknown");
     $("detail-desc").textContent = m.description || "No description.";
@@ -161,7 +161,7 @@
     const mod = state.mods.find((m) => m.id === id);
     if (mod) return renderDetail(mod);
     $("detail").hidden = true;
-    document.title = "NaBlooLife Mod Workshop";
+    document.title = "NaBlooLife Mod Workshop+";
     renderCats();
     renderList();
   }

@@ -66,7 +66,7 @@
       cursor: "grab", boxShadow: "0 2px 10px rgba(0,0,0,.45)",
       touchAction: "none", userSelect: "none",
     }, { id: "mwFab", type: "button", textContent: "\u{1F9E9}" });
-    fab.setAttribute("aria-label", "Mod Workshop");
+    fab.setAttribute("aria-label", "Mod Workshop+");
 
     panel = el("div", {
       position: "fixed", zIndex: 2147483000, right: "14px", bottom: "148px",
