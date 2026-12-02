@@ -34,6 +34,19 @@ Copy-Item (Join-Path $root "functions") (Join-Path $dist "functions") -Recurse -
 # docs
 Copy-Item (Join-Path $root "README.md") (Join-Path $dist "README.md") -Force
 
+# opening either panel's URL in a browser saves the file instead of showing
+# raw JavaScript. The Overhaul build only takes a mod as a device file, and
+# this is the simplest way to get it onto the device.
+$headers = @"
+/mod-workshop-plus.js
+  Content-Disposition: attachment; filename="mod-workshop-plus.js"
+  X-Content-Type-Options: nosniff
+/mod-workshop-overhaul.js
+  Content-Disposition: attachment; filename="mod-workshop-overhaul.js"
+  X-Content-Type-Options: nosniff
+"@
+[System.IO.File]::WriteAllText((Join-Path $dist "_headers"), $headers)
+
 Push-Location $root
 try {
   if (Get-Command Compress-Archive -ErrorAction SilentlyContinue) {

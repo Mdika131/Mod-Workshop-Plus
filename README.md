@@ -52,9 +52,14 @@ the field are from before this existed and count as classic.
 | | classic | Overhaul |
 |---|---|---|
 | Panel file | `mod-workshop-plus.js` | `mod-workshop-overhaul.js` |
-| How the player adds the panel | Mod Loader → From a URL | Settings → Custom Mod Sources → pick a `.js` file |
+| How the player adds the panel | Mod Loader → From a URL | open `…/mod-workshop-overhaul.js` in a browser (it downloads itself), then Settings → Custom Mod Sources → pick the file |
 | How a mod is installed | the game's `FL_MODS_USER.add` | the game's own file store, `MOD_SOURCES.addFile` |
 | The Overhaul build has no "install from URL" any more, so the panel cannot hand it a link. It fetches the mod's text from the workshop and registers it in the game's own source list, which is the same thing picking the file by hand does. | | |
+
+Both panel URLs send `Content-Disposition: attachment`, so opening one in a
+browser saves the file rather than displaying it as text. That is only about how
+a browser treats the link: `<script src>` and `fetch()` ignore the header, which
+is how the game itself and the panel load those files.
 
 ## Setup
 

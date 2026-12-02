@@ -31,6 +31,18 @@ cp -R "$ROOT/functions" "$DIST/functions"
 # docs
 cp "$ROOT/README.md" "$DIST/README.md"
 
+# opening either panel's URL in a browser saves the file instead of showing
+# raw JavaScript. The Overhaul build only takes a mod as a device file, and
+# this is the simplest way to get it onto the device.
+cat > "$DIST/_headers" <<'HDR'
+/mod-workshop-plus.js
+  Content-Disposition: attachment; filename="mod-workshop-plus.js"
+  X-Content-Type-Options: nosniff
+/mod-workshop-overhaul.js
+  Content-Disposition: attachment; filename="mod-workshop-overhaul.js"
+  X-Content-Type-Options: nosniff
+HDR
+
 echo
 echo "Built:"
 find "$DIST" -type f | sed "s|$DIST/||" | sort | sed 's/^/  /'
