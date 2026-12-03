@@ -1,4 +1,4 @@
-/* Mega Life Events, 61 random life events for NaBlooLife Overhaul.
+/* Mega Life Events, 62 random life events for NaBlooLife Overhaul.
  *
  * Five themed packs in one file: Small Joys, Awkward Moments, Road Trip,
  * Office Politics and Later Life. Each event is a plain object pushed into the
@@ -59,6 +59,13 @@
             C("Step over them", { Smarts: 1, Happiness: -2 }, "I stepped over a stranger's papers."),
           ]),
         ),
+        E("workshop-day", 12, 95, () => {
+          const n = rint(20, 120);
+          return card("You", "1f389", "1f9e9", "Workshop Day", `The community workshop just published a new version. A popup asks if you want the update. (The popup is worth ${usd(n)} in good mood.)`, [
+            C("Take the update", { Happiness: 8, Smarts: 2 }, "I took the workshop update and felt very modern."),
+            C("Read the changelog first", { Smarts: 5, Happiness: 2 }, "I read the changelog before updating the workshop."),
+          ]);
+        }),
         E("perfect-sandwich", 10, 90, () =>
           card("You", "1f60b", "1f96a", "The Perfect Sandwich", "You bite into a sandwich that is, somehow, exactly right.", [
             C("Eat every bite", { Happiness: 4, Health: 2 }, "I ate the best sandwich of my life."),
