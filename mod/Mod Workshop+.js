@@ -447,8 +447,8 @@
         if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
       };
     }
-    panelBody.querySelectorAll("#mwBody [data-cat]").forEach((b) => { b.onclick = () => { S.category = b.dataset.cat; renderList(); }; });
-    panelBody.querySelectorAll("#mwBody [data-open]").forEach((b) => { b.onclick = () => { S.view = "detail"; S.currentId = b.dataset.open; renderDetail(S.currentId); }; });
+    panelBody.querySelectorAll("[data-cat]").forEach((b) => { b.onclick = () => { S.category = b.dataset.cat; renderList(); }; });
+    panelBody.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => { S.view = "detail"; S.currentId = b.dataset.open; renderDetail(S.currentId); }; });
     const r = panelBody.querySelector("#mwRetry");
     const un = panelBody.querySelector("#mwUpdateNow");
     if (un) un.onclick = () => applyUpdates();
