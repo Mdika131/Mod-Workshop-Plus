@@ -33,9 +33,13 @@
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
-  function parseChangelog() {
-    try { return JSON.parse($("f-changelog").value || "[]"); } catch { return []; }
-  }
+  /* Plain text, one change per line. The server composes the changelog entry
+   * for the version being uploaded, so there is no JSON to write by hand. */
+  const changelogLines = () =>
+    $("f-changelog").value
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^\s*[-*•]\s*/, "").trim())
+      .filter(Boolean);
 
   function localProblems() {
     const out = [];
@@ -68,7 +72,7 @@
         description: $("f-desc").value.trim(),
         category: $("f-cat").value,
         version: "auto-bumped on approval",
-        changelog: parseChangelog(),
+        changes: changelogLines(),
       }
       : {
         id: slug($("f-name").value),
@@ -78,7 +82,7 @@
         category: $("f-cat").value,
         game: $("f-game").value,
         version: $("f-version").value.trim() || "1.0.0",
-        changelog: parseChangelog(),
+        changes: changelogLines(),
         file: "/mods/" + slug($("f-name").value) + ".js",
         size: picked.size,
         updated: new Date().toISOString().slice(0, 10),
@@ -222,7 +226,7 @@
       body.set("game", $("f-game").value);
       body.set("version", $("f-version").value.trim() || "1.0.0");
       const changelogVal = $("f-changelog").value.trim();
-      body.set("changelog", changelogVal || "[]");
+      body.set("changelog", changelogVal);
     }
 
     $("send").disabled = true;

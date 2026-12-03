@@ -179,6 +179,25 @@ export function validateChangelog(cl) {
   return { ok: true, changelog: out };
 }
 
+/* Creators write plain text, not JSON. A plain string is one change per line,
+ * and this build the changelog entry for the version being uploaded. A JSON
+ * array is still accepted, for anyone sending it directly. */
+export function normalizeChangelogInput(input, version) {
+  if (Array.isArray(input)) return validateChangelog(input);
+  const lines = String(input == null ? "" : input)
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*[-*•]\s*/, "").trim())
+    .filter(Boolean)
+    .slice(0, 20);
+  if (!lines.length) return { ok: true, changelog: [] };
+  const vCheck = validateVersion(version);
+  if (!vCheck.ok) return { ok: true, changelog: [] };
+  return {
+    ok: true,
+    changelog: [{ version: vCheck.version, changes: lines, date: new Date().toISOString().slice(0, 10) }],
+  };
+}
+
 export function mergeChangelog(existing, incoming) {
   const map = new Map();
   for (const e of (existing || [])) map.set(e.version, e);

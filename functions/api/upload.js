@@ -17,6 +17,7 @@ import {
   validateDraft,
   validateVersion,
   validateChangelog,
+  normalizeChangelogInput,
   mergeChangelog,
   compareVersion,
   bumpPatch,
@@ -103,11 +104,9 @@ export async function onRequestPost(context) {
   const category = cleanText(form.get("category"), 24).toLowerCase();
 
   const versionInput = cleanText(form.get("version"), 32);
-  const changelogInput = form.get("changelog");
-  let changelog = [];
-  if (changelogInput) {
-    try { changelog = JSON.parse(changelogInput); } catch {}
-  }
+  // The changelog arrives as plain text: one change per line. The version it
+  // belongs to is only known below, so the entry is composed after that.
+  const changelogText = form.get("changelog");
 
   const check = validateDraft({ name, author, description, category, game }, env);
   if (!check.ok) return fail(400, check.errors.join(" "));
@@ -147,20 +146,22 @@ export async function onRequestPost(context) {
    * - Update: bump the patch of the published version, or take the creator's
    *   version when it is a valid one that is not older */
   let version = "v1.0.0";
+  let changelog = [];
+  const entered = validateVersion(versionInput);
   if (isUpdate) {
     const previous = target.version || "v1.0.0";
-    const proposed = bumpPatch(previous);
-    const entered = validateVersion(versionInput);
-    version = entered.ok && compareVersion(entered.version, previous) > 0 ? entered.version : proposed;
-    // Merge changelogs: the creator's entries win over the stored ones
+    version = entered.ok && compareVersion(entered.version, previous) > 0 ? entered.version : bumpPatch(previous);
+    // Merge changelogs: the lines sent here become the entry for this version,
+    // the older entries from the published mod are kept as they are
     const existingCl = Array.isArray(target.changelog) ? target.changelog : [];
-    const newClCheck = validateChangelog(changelog);
-    changelog = newClCheck.ok ? mergeChangelog(existingCl, newClCheck.changelog) : existingCl;
+    const newEntry = normalizeChangelogInput(changelogText, version);
+    changelog = newEntry.ok && newEntry.changelog.length
+      ? mergeChangelog(existingCl.filter((c) => c.version !== version), newEntry.changelog)
+      : existingCl;
   } else {
-    const entered = validateVersion(versionInput);
     version = entered.ok ? entered.version : "v1.0.0";
-    const clCheck = validateChangelog(changelog);
-    changelog = clCheck.ok ? clCheck.changelog : [];
+    const newEntry = normalizeChangelogInput(changelogText, version);
+    changelog = newEntry.ok ? newEntry.changelog : [];
   }
 
   const token = isUpdate ? null : newToken();

@@ -87,9 +87,9 @@
       <span class="field-label">Leave blank for v1.0.0. Must follow semver like 1.2.3 or v1.2.3-beta.</span>
     </label>
     <label class="field">
-      <span class="field-label">Changelog (JSON array)</span>
-      <textarea id="f-changelog" placeholder='[{"version": "1.0.0", "changes": ["Initial release"]}]' autocomplete="off"></textarea>
-      <span class="field-label">Optional. Array of {version, changes: [...], date}. Will be merged on updates.</span>
+      <span class="field-label">What's new in this version?</span>
+      <textarea id="f-changelog" placeholder="One change per line, for example:&#10;- Added a tax event every five years&#10;- Fixed the interest rate" autocomplete="off"></textarea>
+      <span class="field-label">Plain text, one change per line. Saved under the version above and shown on the website only. On an update these lines are added to the mod's history.</span>
     </label>
     <label class="field">
       <span class="field-label">Icon (optional, .png .jpg .webp .gif)</span>
