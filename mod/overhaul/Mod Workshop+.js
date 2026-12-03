@@ -21,6 +21,19 @@
   // only entries tagged for this game are offered
   const GAME = "nabloolife-overhaul";
   const UNCONFIGURED = /REPLACE-WITH-YOUR-PAGES-DOMAIN/.test(INDEX_URL) || !/^https:\/\//i.test(INDEX_URL);
+  const PANEL_FILE = "/mod-workshop-overhaul.js";
+
+  /* This panel is a source in the game's own store. Remember which one is
+   * us so a newer build can replace it without asking the player to do it. */
+  let selfSourceId = null;
+  let selfSourceName = "Mod Workshop+";
+  try {
+    const here = document.currentScript && document.currentScript.src;
+    const list = window.MOD_SOURCES && MOD_SOURCES.list ? MOD_SOURCES.list() : [];
+    const mine = (here && list.find((x) => x && x.src === here)) ||
+      list.find((x) => x && /mod workshop/i.test(x.name || ""));
+    if (mine) { selfSourceId = mine.id; selfSourceName = mine.name || selfSourceName; }
+  } catch {}
 
   const PANEL_W = 310;
   const FAB_SIZE = 48;
@@ -28,7 +41,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 4;
+  const VERSION = 2;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -63,9 +76,11 @@
   async function checkUpdates(index, apply) {
     applyFn = apply;
     const meta = index && index.meta ? index.meta : {};
-    S.workshopUpdate = (Number(meta.workshopVersion) || 0) > VERSION;
+    const published = Number(meta.workshopVersion);
+    S.workshopUpdate = Number.isFinite(published) && published !== VERSION;
     if (S.workshopUpdate) {
-      tell("Workshop update available", "Mod Workshop+ v" + meta.workshopVersion + " is out. Open the panel's download link in a browser, then re-add the file under Settings \u2192 Custom Mod Sources. This build keeps its own copy, so a reload alone cannot replace it.");
+      tell("Workshop update available", "Mod Workshop+ v" + meta.workshopVersion + " is installing now.");
+      updateChain = updateChain.then(() => selfUpdate(meta.workshopVersion));
     }
     const byId = new Map(((index && index.mods) || []).map((m) => [m.id, m]));
     const found = [];
@@ -82,6 +97,35 @@
     }
     // boot and the panel opening can both ask at once; one check at a time
     updateChain = updateChain.then(() => applyUpdates());
+  }
+
+  /* Replace our own source with the published file. The new copy runs from
+   * a fresh blob URL, registers itself and rebuilds the panel. */
+  const SELF_KEY = "mw-self-update-build";
+  async function selfUpdate(published) {
+    let tried = "";
+    try { tried = localStorage.getItem(SELF_KEY) || ""; } catch {}
+    if (tried === String(published)) return;
+    try { localStorage.setItem(SELF_KEY, String(published)); } catch {}
+    if (!selfSourceId || !api() || !api().addFile) {
+      tell("Workshop update", "A newer workshop is out. Open " + PANEL_FILE + " in a browser and re-add the file under Settings \u2192 Custom Mod Sources.");
+      return;
+    }
+    try {
+      const origin = new URL(INDEX_URL).origin;
+      const res = await fetch(origin + PANEL_FILE + "?v=" + published, { cache: "no-store" });
+      if (!res.ok) throw new Error("the file answered with " + res.status);
+      const text = await res.text();
+      if (!text.trim()) throw new Error("the new file is empty");
+      const name = selfSourceName;
+      api().remove(selfSourceId);
+      const id = api().addFile(name, b64(new TextEncoder().encode(text)));
+      if (!id) throw new Error("the game refused to store the new file");
+      api().toggle(id, true);
+      tell("Workshop updated", "Mod Workshop+ v" + published + " is running.");
+    } catch (e) {
+      tell("Workshop update failed", "Open " + PANEL_FILE + " in a browser and re-add it under Settings \u2192 Custom Mod Sources: " + String((e && e.message) || e));
+    }
   }
 
   async function applyUpdates() {
@@ -292,6 +336,8 @@
     if (panel) panel.remove();
     fab = panel = panelBody = panelTitle = null;
     open_ = false;
+    // let the fresh copy of this file take over the global
+    try { delete window.MOD_WORKSHOP; } catch {}
   }
 
   function positionPanel(fabLeft, fabTop) {
@@ -359,7 +405,7 @@
     parts.push('<input id="mwSearch" placeholder="Search mods" spellcheck="false" autocomplete="off" value="' + esc(S.query) + '"' +
       ' style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid rgba(255,255,255,.15);border-radius:7px;font:inherit;font-size:13px;background:#2a2a2e;color:#fff;margin-bottom:6px">');
     if (S.workshopUpdate) {
-      parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.18);font-size:11px;line-height:1.45">A newer Mod Workshop+ is available. Download the updated file from the workshop site and re-add it under Settings \u2192 Custom Mod Sources; this build keeps its own copy.</div>');
+      parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.18);font-size:11px;line-height:1.45">A newer Mod Workshop+ is available. Installing it now from the workshop site.</div>');
     }
     if (S.updates && S.updates.length) {
       parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(51,178,73,.16);font-size:11px;line-height:1.45">' +
@@ -571,6 +617,7 @@
   const selfMod = {
     on() {
       if (!document.body) return false;
+      window.MOD_WORKSHOP = API;
       buildUI();
       loadIndex();
       console.log("[mw-fab] panel up, index at " + INDEX_URL);
@@ -589,5 +636,6 @@
     if (document.readyState !== "loading") buildUI();
   }
 
-  window.MOD_WORKSHOP = { open: () => setOpen(true), close: () => setOpen(false), reload: loadIndex, state: S, indexUrl: INDEX_URL };
+  const API = { open: () => setOpen(true), close: () => setOpen(false), reload: loadIndex, state: S, indexUrl: INDEX_URL };
+  window.MOD_WORKSHOP = API;
 })();

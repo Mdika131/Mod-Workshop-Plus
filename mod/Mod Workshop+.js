@@ -29,7 +29,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 4;
+  const VERSION = 2;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -64,7 +64,8 @@
   async function checkUpdates(index, apply) {
     applyFn = apply;
     const meta = index && index.meta ? index.meta : {};
-    S.workshopUpdate = (Number(meta.workshopVersion) || 0) > VERSION;
+    const published = Number(meta.workshopVersion);
+    S.workshopUpdate = Number.isFinite(published) && published !== VERSION;
     if (S.workshopUpdate) {
       tell("Workshop update available", "Reload the game to get Mod Workshop+ v" + meta.workshopVersion + ".");
     }
