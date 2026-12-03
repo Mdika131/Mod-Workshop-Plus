@@ -44,7 +44,11 @@
   function localProblems() {
     const out = [];
     if (!picked) out.push("Pick a .js file from your device.");
-    if ($("f-desc").value.trim().length < 10) out.push("Describe the mod, or what changed, in at least a sentence.");
+    // an update with an empty description keeps the published one, so it is
+    // only required for a new mod
+    if (!isUpdate() && $("f-desc").value.trim().length < 10) {
+      out.push("Describe the mod in at least a sentence.");
+    }
     if (isUpdate()) {
       if (!$("f-token").value.trim()) out.push("Enter your update token.");
     } else {
@@ -211,7 +215,8 @@
     if (problems.length) return setMsg(problems.join(" "), true);
 
     const body = new FormData();
-    body.set("description", $("f-desc").value.trim());
+    // an update with no description typed keeps the published one
+    if (!isUpdate()) body.set("description", $("f-desc").value.trim());
     body.set("category", $("f-cat").value);
     body.set("file", picked, picked.name);
     if (pickedIcon) body.set("icon", pickedIcon, pickedIcon.name);

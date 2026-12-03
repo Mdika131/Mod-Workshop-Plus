@@ -100,7 +100,11 @@ export async function onRequestPost(context) {
   const name = isUpdate ? cleanText(target.name, 80) : cleanText(form.get("name"), 80);
   const author = isUpdate ? cleanText(target.author, 60) : cleanText(form.get("author"), 60);
   const game = isUpdate ? cleanText(target.game, 40) : cleanText(form.get("game"), 40).toLowerCase();
-  const description = cleanText(form.get("description"), 2000);
+  /* An update with no description typed keeps the published one, so the store
+   * still shows what the mod does rather than a blank. */
+  const descriptionInput = cleanText(form.get("description"), 2000);
+  const description =
+    isUpdate && descriptionInput.length < 10 ? cleanText(target.description, 2000) : descriptionInput;
   const category = cleanText(form.get("category"), 24).toLowerCase();
 
   const versionInput = cleanText(form.get("version"), 32);

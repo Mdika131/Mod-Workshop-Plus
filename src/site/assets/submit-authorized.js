@@ -214,7 +214,8 @@
     if (problems.length) return setMsg(problems.join(" "), true);
 
     const body = new FormData();
-    body.set("description", $("f-desc").value.trim());
+    // an update with no description typed keeps the published one
+    if (!isUpdate()) body.set("description", $("f-desc").value.trim());
     body.set("category", $("f-cat").value);
     body.set("file", picked, picked.name);
     body.set("authorized", "true");

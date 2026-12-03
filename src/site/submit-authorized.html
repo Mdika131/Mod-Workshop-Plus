@@ -41,7 +41,12 @@
         <span class="field-label">The token tells us which mod is yours, so there is no list to pick from. A moderator still reads every update before players get it.</span>
       </label>
       <div class="card">
-        <div id="found-mod" class="card-sub">Enter the token and check which mod it belongs to.</div>
+        <div id="found-mod" class="card-sub">Enter the token and check which mod it belongs to.      <label class="field">
+        <span class="field-label">What's new in this version?</span>
+        <textarea id="f-changelog" placeholder="One change per line, for example:&#10;- Added a tax event every five years&#10;- Fixed the interest rate" autocomplete="off"></textarea>
+        <span class="field-label">Plain text, one change per line. Saved under the version above and shown on the website only, never in the game.</span>
+      </label>
+</div>
         <div class="card-actions"><button id="find-mod" class="btn btn-quiet" type="button">Find my mod</button></div>
       </div>
     </div>
@@ -98,11 +103,6 @@
       <span class="field-label">Version (e.g. 1.0.0, v1.2.3-beta)</span>
       <input id="f-version" type="text" placeholder="leave blank to bump automatically" autocomplete="off">
       <span class="field-label">New mod: leave blank for v1.0.0. Update: leave blank and the last number goes up by one, or type the version to jump further. Shown in game and on the web.</span>
-    </label>
-    <label class="field">
-      <span class="field-label">What's new in this version?</span>
-      <textarea id="f-changelog" placeholder="One change per line, for example:&#10;- Added a tax event every five years&#10;- Fixed the interest rate" autocomplete="off"></textarea>
-      <span class="field-label">Plain text, one change per line. Saved under the version above and shown on the website only, never in the game. On an update these lines are added to the mod's history.</span>
     </label>
 
 <label class="field">
