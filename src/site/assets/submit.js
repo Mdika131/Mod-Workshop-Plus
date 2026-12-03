@@ -66,15 +66,11 @@
   async function preview() {
     const problems = localProblems();
     $("send").disabled = problems.length > 0;
-    if (problems.length) {
-      $("preview").textContent = problems.join(" ");
-      return;
-    }
     const entry = isUpdate()
       ? {
         updateToken: "•••• saved token ••••",
         mod: $("found-mod").dataset.mod || "checked below",
-        description: $("f-desc").value.trim(),
+        description: $("f-desc").value.trim() || "kept from the published mod",
         category: $("f-cat").value,
         version: $("f-version").value.trim() || "bumped automatically",
         changes: changelogLines(),
@@ -89,15 +85,17 @@
         version: $("f-version").value.trim() || "1.0.0",
         changes: changelogLines(),
         file: "/mods/" + slug($("f-name").value) + ".js",
-        size: picked.size,
+        size: picked ? picked.size : 0,
         updated: new Date().toISOString().slice(0, 10),
       };
     try {
-      entry.sha256 = await sha256(new Uint8Array(await picked.arrayBuffer()));
+      if (picked) entry.sha256 = await sha256(new Uint8Array(await picked.arrayBuffer()));
+      else entry.sha256 = "computed on upload";
     } catch {
       entry.sha256 = "computed by the server instead";
     }
-    $("preview").textContent = JSON.stringify(entry, null, 2);
+    $("preview").textContent =
+      (problems.length ? "Still needed: " + problems.join(" ") + "\n\n" : "") + JSON.stringify(entry, null, 2);
   }
 
   function takeFile(file) {
