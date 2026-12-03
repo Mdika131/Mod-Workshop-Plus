@@ -18,7 +18,6 @@
 
   let picked = null;
   let pickedIcon = null;
-  let published = [];
 
   const mode = () => $("f-mode").value;
   const isUpdate = () => mode() === "update";
@@ -39,7 +38,6 @@
     if (!picked) out.push("Pick a .js file from your device.");
     if ($("f-desc").value.trim().length < 10) out.push("Describe the mod, or what changed, in at least a sentence.");
     if (isUpdate()) {
-      if (!$("f-update-id").value) out.push("Pick the mod you are updating.");
       if (!$("f-token").value.trim()) out.push("Enter your update token.");
     } else {
       if ($("f-name").value.trim().length < 2) out.push("Give the mod a name.");
@@ -57,11 +55,10 @@
     }
     const entry = isUpdate()
       ? {
-        updateId: $("f-update-id").value,
         updateToken: "•••• saved token ••••",
+        mod: $("found-mod").dataset.mod || "checked below",
         description: $("f-desc").value.trim(),
         category: $("f-cat").value,
-        file: "/mods/" + $("f-update-id").value + ".js",
       }
       : {
         id: slug($("f-name").value),
@@ -105,32 +102,33 @@
     $("update-fields").hidden = !update;
     $("send").textContent = update ? "Upload update for review" : "Upload for review";
     $("token-box").hidden = true;
+    $("found-mod").textContent = "Enter the token and check which mod it belongs to.";
+    delete $("found-mod").dataset.mod;
     setMsg("");
     preview();
   }
 
-  async function loadMods() {
+  async function findMod() {
+    const token = $("f-token").value.trim();
+    if (!token) return setMsg("Enter your update token first.", true);
+    setMsg("Looking up that token...");
     try {
-      const res = await fetch("api/mods", { cache: "no-cache" });
-      if (!res.ok) return;
-      const data = await res.json();
-      published = Array.isArray(data.mods) ? data.mods : [];
-      const sel = $("f-update-id");
-      const keep = sel.value;
-      sel.innerHTML = "";
-      const opt = (label, value) => {
-        const o = document.createElement("option");
-        o.value = value;
-        o.textContent = label;
-        return o;
-      };
-      sel.appendChild(opt("Pick a mod...", ""));
-      published.forEach((m) => {
-        sel.appendChild(opt(m.name + " · v" + (Number(m.version) || 1) + " · " + (m.game === "nabloolife-overhaul" ? "Overhaul" : "Classic"), m.id));
+      const res = await fetch("api/identify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token }),
       });
-      if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
-    } catch {
-      // the form still works, the creator can type the id in if they know it
+      const type = res.headers.get("content-type") || "";
+      const data = /json/i.test(type) ? await res.json().catch(() => ({})) : {};
+      if (!res.ok) throw new Error(data.error || "Could not check that token.");
+      $("found-mod").textContent = data.message || data.name || "Token accepted.";
+      $("found-mod").dataset.mod = data.name || "";
+      setMsg("");
+      preview();
+    } catch (e) {
+      $("found-mod").textContent = "Not found. Check the token you saved.";
+      delete $("found-mod").dataset.mod;
+      setMsg(String((e && e.message) || e), true);
     }
   }
 
@@ -172,12 +170,13 @@
     }
   });
 
-  ["f-name", "f-author", "f-desc", "f-cat", "f-game", "f-token", "f-update-id"].forEach((id) => {
+  ["f-name", "f-author", "f-desc", "f-cat", "f-game", "f-token"].forEach((id) => {
     const el = $(id);
     if (el) el.addEventListener("input", preview);
     if (el && el.tagName === "SELECT") el.addEventListener("change", preview);
   });
   $("f-mode").addEventListener("change", applyMode);
+  $("find-mod").addEventListener("click", findMod);
 
   $("copy-token").onclick = async () => {
     const text = $("token-value").textContent;
@@ -199,7 +198,6 @@
     body.set("file", picked, picked.name);
     if (pickedIcon) body.set("icon", pickedIcon, pickedIcon.name);
     if (isUpdate()) {
-      body.set("updateId", $("f-update-id").value);
       body.set("updateToken", $("f-token").value.trim());
     } else {
       body.set("name", $("f-name").value.trim());
@@ -224,7 +222,7 @@
         $("token-box").hidden = false;
       }
       if (isUpdate()) {
-        // the old token stays valid; clear the field so it is not left on screen
+        // the token stays valid, but no need to leave it sitting on screen
         $("f-token").value = "";
       }
     } catch (e) {
@@ -235,5 +233,4 @@
   };
 
   applyMode();
-  loadMods();
 })();

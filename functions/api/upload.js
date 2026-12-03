@@ -52,8 +52,21 @@ export async function onRequestPost(context) {
   const pending = await readPending(env);
   const owners = await readOwners(env);
 
-  const updateId = cleanText(form.get("updateId"), 80).toLowerCase();
+  let updateId = cleanText(form.get("updateId"), 80).toLowerCase();
   const updateToken = cleanText(form.get("updateToken"), 200);
+
+  /* The token alone identifies the mod, so there is nothing to pick from a
+   * list. An explicit id is still accepted, but the token always decides. */
+  if (!updateId && updateToken) {
+    for (const id of Object.keys(owners.owners)) {
+      if (await verifyToken(updateToken, owners.owners[id].tokenHash)) {
+        updateId = id;
+        break;
+      }
+    }
+    if (!updateId) return fail(403, "No mod matches that token. Use the token from your original upload.");
+  }
+
   const target = updateId ? index.mods.find((m) => m.id === updateId) : null;
   const isUpdate = !!target;
 

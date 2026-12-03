@@ -65,11 +65,13 @@ is how the game itself and the panel load those files.
 
 Every new mod gets an **update token** in the upload response, shown once. Only
 the digest is stored, in a private KV object (`creators.json`) that no read route
-exposes. To update a mod, the creator selects it on the submit page, enters that
-token and uploads the new file. Wrong token, no queue. Moderation still applies
-to updates: a moderator reads the new code and sees the previous version and
-hash beside it. Approving bumps `version`, replaces the file and keeps the
-original name, author and game. Removing a mod deletes its owner record too.
+exposes. To update a mod, the creator enters that token on the submit page and
+uploads the new file. The token identifies the mod, so there is no list to pick
+from; "Find my mod" shows which one it belongs to first. Wrong token, no queue.
+Moderation still applies to updates: a moderator reads the new code and sees the
+previous version and hash beside it. Approving bumps `version`, replaces the
+file and keeps the original name, author and game. Removing a mod deletes its
+owner record too.
 
 The public index carries `meta.workshopVersion` and each entry carries a
 `version`. Both panels check it at game start and whenever they open. With

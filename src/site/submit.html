@@ -30,14 +30,14 @@
 
     <div id="update-fields" hidden>
       <label class="field">
-        <span class="field-label">Which mod are you updating?</span>
-        <select id="f-update-id"></select>
-        <span class="field-label">Only the creator's update token can publish a change to an existing mod. A moderator reads every update before players get it.</span>
-      </label>
-      <label class="field">
         <span class="field-label">Your update token</span>
         <input id="f-token" type="password" placeholder="saved when you first uploaded the mod" autocomplete="off">
+        <span class="field-label">The token tells us which mod is yours, so there is no list to pick from. A moderator still reads every update before players get it.</span>
       </label>
+      <div class="card">
+        <div id="found-mod" class="card-sub">Enter the token and check which mod it belongs to.</div>
+        <div class="card-actions"><button id="find-mod" class="btn btn-quiet" type="button">Find my mod</button></div>
+      </div>
     </div>
 
     <div id="new-fields">
