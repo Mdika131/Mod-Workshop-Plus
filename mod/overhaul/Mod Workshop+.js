@@ -613,6 +613,11 @@
 
   /* ------------------------------------------------------- the mod itself */
 
+  // Declared before register(): the game calls on() synchronously from
+  // register(), so the global must exist by then.
+  const API = { open: () => setOpen(true), close: () => setOpen(false), reload: loadIndex, state: S, indexUrl: INDEX_URL };
+  window.MOD_WORKSHOP = API;
+
   // registered at the top level, the way the game's example mod does it
   const selfMod = {
     on() {
@@ -636,6 +641,4 @@
     if (document.readyState !== "loading") buildUI();
   }
 
-  const API = { open: () => setOpen(true), close: () => setOpen(false), reload: loadIndex, state: S, indexUrl: INDEX_URL };
-  window.MOD_WORKSHOP = API;
 })();
