@@ -95,6 +95,37 @@
 
   const size = (n) => (!n ? "" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
   const gameLabel = (g) => (g === "nabloolife-overhaul" ? "Overhaul" : "Classic");
+  /* Versions are strings like "v2.5.0". Reading one as a number gives NaN,
+   * which used to silently render every mod as v1. */
+  const ver = (v) => String(v || "v1.0.0").replace(/^v?/, "v");
+
+  /* Web-only: the changelog never reaches the game's index, so it is drawn
+   * here or nowhere. */
+  function renderChangelog(m) {
+    const box = $("changelog");
+    if (!box) return;
+    const entries = Array.isArray(m.changelog) ? m.changelog : [];
+    if (!entries.length) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    const items = entries
+      .slice(0, 12)
+      .map((c) => {
+        const list = Array.isArray(c.changes) ? c.changes : [];
+        return (
+          '<li class="cl-entry">' +
+          '<div class="cl-head"><span class="cl-ver">' + esc(ver(c.version)) + "</span>" +
+          (c.date ? '<span class="cl-date">' + esc(c.date) + "</span>" : "") + "</div>" +
+          (list.length ? '<ul class="cl-changes">' + list.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "") +
+          "</li>"
+        );
+      })
+      .join("");
+    box.hidden = false;
+    box.innerHTML = '<h3 class="cl-title">Changelog</h3><ul class="cl-list">' + items + "</ul>";
+  }
 
   function renderList() {
     const list = $("list");
@@ -129,7 +160,7 @@
       if (m.updated) {
         const b = document.createElement("span");
         b.className = "badge";
-        b.textContent = gameLabel(m.game) + " · v" + (Number(m.version) || 1) + " · " + m.updated;
+        b.textContent = gameLabel(m.game) + " · v" + ver(m.version) + " · " + m.updated;
         a.appendChild(b);
       }
       li.appendChild(a);
@@ -147,7 +178,8 @@
     $("detail-author").textContent = "by " + (m.author || "Unknown");
     $("detail-desc").textContent = m.description || "No description.";
     $("detail-cat").textContent = (m.category || "other") + (m.size ? " · " + size(m.size) : "");
-    $("detail-updated").textContent = gameLabel(m.game) + " · v" + (Number(m.version) || 1) + (m.updated ? " · " + m.updated : "");
+    $("detail-updated").textContent = gameLabel(m.game) + " · v" + ver(m.version) + (m.updated ? " · " + m.updated : "");
+    renderChangelog(m);
     const link = $("detail-file");
     const href = safeHref(m.file);
     link.href = href || "#";
