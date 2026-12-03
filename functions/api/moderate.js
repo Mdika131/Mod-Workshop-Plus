@@ -19,6 +19,8 @@ import {
   writeIndex,
   readPending,
   writePending,
+  readOwners,
+  writeOwners,
   store,
   requireModerator,
   baseUrl,
@@ -36,6 +38,7 @@ function buildEntry(entry, base, hash) {
     description: cleanText(entry.description, 2000),
     category: CATEGORIES.includes(entry.category) ? entry.category : "other",
     game: GAMES.includes(entry.game) ? entry.game : "nabloolife-classic",
+    version: entry.kind === "update" ? (Number(entry.previousVersion) || 1) + 1 : 1,
     file: base + "/mods/" + entry.id + ".js",
     sha256: hash,
     size: Number(entry.size) || 0,
@@ -81,6 +84,15 @@ export async function onRequestPost(context) {
     // validate first: nothing may be written until the entry is known to be
     // publishable, or a refusal could still leave a file served from /mods/
     const built = buildEntry(entry, base, entry.sha256);
+    if (entry.kind === "update") {
+      // a mod removed while its update waited cannot be resurrected by approval
+      const prev = index.mods.find((m) => m.id === entry.id);
+      if (!prev) return fail(409, "That mod was removed while this update was waiting. Reject it.");
+      built.name = prev.name;
+      built.author = prev.author;
+      built.game = prev.game;
+      built.version = (Number(prev.version) || 1) + 1;
+    }
     if (!entryIsSafe(built)) return fail(409, "That entry failed validation and will not be published.");
     const fileObj = await S.get(entry.fileKey);
     if (!fileObj) return fail(409, "The uploaded file is missing from storage. Reject this one.");
@@ -101,13 +113,24 @@ export async function onRequestPost(context) {
     index.mods.push(built);
     await writeIndex(env, index);
 
+    // an approved new mod establishes its owner; updates keep the same one
+    if (entry.kind !== "update" && entry.tokenHash) {
+      const owners = await readOwners(env);
+      owners.owners[entry.id] = { tokenHash: entry.tokenHash, createdAt: new Date().toISOString() };
+      await writeOwners(env, owners.owners);
+    }
+
     pending.pending.splice(i, 1);
     await writePending(env, pending.pending);
 
     await S.delete(entry.fileKey).catch(() => {});
     if (entry.iconKey) await S.delete(entry.iconKey).catch(() => {});
 
-    return ok({ message: built.name + " is published.", file: built.file });
+    return ok({
+      message: built.name + (entry.kind === "update" ? " v" + built.version + " is published." : " is published."),
+      file: built.file,
+      version: built.version,
+    });
   }
 
   if (action === "reject") {
@@ -126,6 +149,11 @@ export async function onRequestPost(context) {
   const entry = index.mods[i];
   index.mods.splice(i, 1);
   await writeIndex(env, index);
+  const owners = await readOwners(env);
+  if (owners.owners[id]) {
+    delete owners.owners[id];
+    await writeOwners(env, owners.owners);
+  }
   const fileName = String(entry.file || "").split("/").pop();
   if (/^[a-z0-9][a-z0-9-]{1,58}\.js$/i.test(fileName)) {
     await S.delete("mods/" + fileName).catch(() => {});

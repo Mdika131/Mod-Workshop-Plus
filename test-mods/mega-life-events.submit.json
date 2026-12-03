@@ -1,0 +1,8 @@
+{
+  "name": "Mega Life Events",
+  "author": "You",
+  "description": "61 random life events in five themed packs: Small Joys, Awkward Moments, Road Trip, Office Politics and Later Life. Includes a pedestrian near miss that uses the car you own and rolls between a clean avoid, a crash, a non-fatal hit and a fatal hit. Two choices each, all effects applied through the game's normal stat and money system. One event per life thanks to the game's own seen-event tracking.",
+  "category": "events",
+  "game": "nabloolife-overhaul",
+  "file": "mega-life-events.js"
+}

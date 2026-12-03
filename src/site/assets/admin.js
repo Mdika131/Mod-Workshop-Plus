@@ -50,12 +50,19 @@
       card.className = "card";
       card.innerHTML =
         '<div class="card-head"><div>' +
-        '<div class="card-title">' + esc(entry.name) + '</div>' +
+        '<div class="card-title">' + esc(entry.name) +
+        (entry.kind === "update"
+          ? ' <span class="chip" data-kind="signal">Update v' + esc(entry.previousVersion || 1) + " \u2192 v" + esc((Number(entry.previousVersion) || 1) + 1) + "</span>"
+          : ' <span class="chip">New mod</span>') +
+        '</div>' +
         '<div class="card-sub">by ' + esc(entry.author || "Unknown") + " · " + esc(entry.category || "other") + "</div>" +
         "</div></div>" +
         '<div class="card-body">' + esc(entry.description) + "</div>" +
         signals(entry) +
-        '<p class="hash">sha256 ' + esc(entry.sha256) + "</p>" +
+        (entry.kind === "update"
+          ? '<p class="hash">was v' + esc(entry.previousVersion || 1) + ", sha256 " + esc(String(entry.previousSha || "").slice(0, 16)) + "...</p>"
+          : "") +
+        '<p class="hash">new sha256 ' + esc(entry.sha256) + "</p>" +
         '<div class="card-actions">' +
         '<button class="btn btn-quiet" data-act="read">Read the code</button>' +
         '<button class="btn btn-primary" data-act="approve">Approve</button>' +
@@ -98,7 +105,7 @@
       card.innerHTML =
         '<div class="card-head"><div>' +
         '<div class="card-title">' + esc(m.name) + '</div>' +
-        '<div class="card-sub">by ' + esc(m.author || "Unknown") + " · " + esc(m.category || "other") + " · updated " + esc(m.updated || "?") + "</div>" +
+        '<div class="card-sub">by ' + esc(m.author || "Unknown") + " · " + esc(m.category || "other") + " · v" + esc(Number(m.version) || 1) + " · " + esc(m.updated || "?") + "</div>" +
         '</div></div><div class="card-actions">' +
         '<a class="btn btn-quiet" href="' + esc(String(m.file || "")) + '" rel="noopener">Open the file</a> ' +
         '<button class="btn btn-danger" data-act="remove">Remove</button>' +

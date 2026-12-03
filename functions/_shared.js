@@ -227,20 +227,30 @@ export function store(env) {
 
 /* -------------------------------------------------------------- index store */
 
+/* meta.workshopVersion is what the in-game panels compare against, so they
+ * can tell the player a newer workshop is available the next time they load. */
+export const WORKSHOP_VERSION = 2;
+
 export async function readIndex(env) {
   const obj = await store(env).get("index.json");
-  if (!obj) return { version: 1, mods: [] };
+  if (!obj) return { version: 1, meta: { workshopVersion: WORKSHOP_VERSION, updatedAt: "" }, mods: [] };
   try {
     const data = JSON.parse(await obj.text());
-    if (!data || !Array.isArray(data.mods)) return { version: 1, mods: [] };
-    return { version: 1, mods: data.mods };
+    if (!data || !Array.isArray(data.mods)) return { version: 1, meta: { workshopVersion: WORKSHOP_VERSION, updatedAt: "" }, mods: [] };
+    const meta = data.meta && typeof data.meta === "object" ? data.meta : {};
+    return {
+      version: 1,
+      meta: { workshopVersion: Number(meta.workshopVersion) || WORKSHOP_VERSION, updatedAt: String(meta.updatedAt || "") },
+      mods: data.mods,
+    };
   } catch {
-    return { version: 1, mods: [] };
+    return { version: 1, meta: { workshopVersion: WORKSHOP_VERSION, updatedAt: "" }, mods: [] };
   }
 }
 
 export async function writeIndex(env, index) {
-  const body = JSON.stringify({ version: 1, mods: index.mods }, null, 2) + "\n";
+  const meta = { workshopVersion: WORKSHOP_VERSION, updatedAt: new Date().toISOString() };
+  const body = JSON.stringify({ version: 1, meta, mods: index.mods }, null, 2) + "\n";
   await store(env).put("index.json", body);
 }
 
@@ -259,6 +269,39 @@ export async function readPending(env) {
 export async function writePending(env, pending) {
   const body = JSON.stringify({ version: 1, pending }, null, 2) + "\n";
   await store(env).put("pending.json", body);
+}
+
+/* ------------------------------------------------------- creator tokens */
+/* A token is shown to the creator once and never stored in plaintext. The
+ * digest lives in a private KV object that no read route exposes, and it is
+ * checked again on every update submission. Moderation still approves the
+ * content, so a stolen token cannot publish anything on its own. */
+const OWNERS_KEY = "creators.json";
+
+export function newToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function verifyToken(plain, hash) {
+  if (!plain || !hash) return false;
+  const given = await sha256Hex(new TextEncoder().encode(cleanText(plain, 400)));
+  return digestsEqual(given, hash);
+}
+
+export async function readOwners(env) {
+  const obj = await store(env).get(OWNERS_KEY);
+  if (!obj) return { version: 1, owners: {} };
+  try {
+    const data = JSON.parse(await obj.text());
+    return data && data.owners && typeof data.owners === "object" ? { version: 1, owners: data.owners } : { version: 1, owners: {} };
+  } catch {
+    return { version: 1, owners: {} };
+  }
+}
+
+export async function writeOwners(env, owners) {
+  await store(env).put(OWNERS_KEY, JSON.stringify({ version: 1, owners }, null, 2));
 }
 
 export function baseUrl(request, env) {

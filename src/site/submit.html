@@ -20,6 +20,28 @@
 
 <main class="wrap">
   <div class="form-grid">
+    <label class="field">
+      <span class="field-label">New mod or an update?</span>
+      <select id="f-mode">
+        <option value="new" selected>New mod</option>
+        <option value="update">Update an existing mod</option>
+      </select>
+    </label>
+
+    <div id="update-fields" hidden>
+      <label class="field">
+        <span class="field-label">Which mod are you updating?</span>
+        <select id="f-update-id"></select>
+        <span class="field-label">Only the creator's update token can publish a change to an existing mod. A moderator reads every update before players get it.</span>
+      </label>
+      <label class="field">
+        <span class="field-label">Your update token</span>
+        <input id="f-token" type="password" placeholder="saved when you first uploaded the mod" autocomplete="off">
+      </label>
+    </div>
+
+    <div id="new-fields">
+
     <div class="drop" id="drop">
       <img class="drop-icon" src="assets/placeholder.svg" alt="" aria-hidden="true">
       <label class="field drop-label" for="f-file">
@@ -37,10 +59,6 @@
     <label class="field">
       <span class="field-label">Author (your handle)</span>
       <input id="f-author" type="text" placeholder="your handle" autocomplete="off">
-    </label>
-    <label class="field">
-      <span class="field-label">Description</span>
-      <textarea id="f-desc" placeholder="What the mod does, in one or two sentences."></textarea>
     </label>
     <label class="field">
       <span class="field-label">Category</span>
@@ -68,6 +86,13 @@
       <input id="f-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif" autocomplete="off">
     </label>
 
+    </div>
+
+    <label class="field">
+      <span class="field-label">Description (or what changed in this version)</span>
+      <textarea id="f-desc" placeholder="What the mod does, in one or two sentences."></textarea>
+    </label>
+
     <div>
       <span class="field-label">Entry preview</span>
       <pre id="preview" class="preview">Pick a file to see what players will see.</pre>
@@ -76,6 +101,15 @@
     <p id="msg" class="status" role="status" aria-live="polite"></p>
 
     <button id="send" class="btn btn-primary" type="button" disabled>Upload for review</button>
+
+    <div id="token-box" class="card" hidden>
+      <div class="card-title">Save your update token</div>
+      <p class="card-body">This is the only time we can show it. Keep it somewhere safe: you need it to update this mod later, and the moderator cannot recover it for you.</p>
+      <pre id="token-value" class="preview" style="max-height:none"></pre>
+      <div class="card-actions">
+        <button id="copy-token" class="btn btn-quiet" type="button">Copy token</button>
+      </div>
+    </div>
 
     <div class="notice" role="note">
       <strong>What happens next.</strong>

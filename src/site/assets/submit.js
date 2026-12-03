@@ -1,5 +1,6 @@
 /* Submit page: sends the .js from the creator's device to /api/upload.
- * The server decides everything; this is the friendly half of it. */
+ * A new upload returns a one-time update token. Updates need that token and
+ * still go through the moderator before players get the new code. */
 (() => {
   "use strict";
 
@@ -17,6 +18,10 @@
 
   let picked = null;
   let pickedIcon = null;
+  let published = [];
+
+  const mode = () => $("f-mode").value;
+  const isUpdate = () => mode() === "update";
 
   function setMsg(text, isError) {
     const el = $("msg");
@@ -24,21 +29,23 @@
     el.className = "status" + (isError ? " error" : "");
   }
 
-  function localProblems() {
-    const out = [];
-    const name = $("f-name").value.trim();
-    if (!picked) out.push("Pick a .js file from your device.");
-    if (name.length < 2) out.push("Give the mod a name.");
-    if ($("f-author").value.trim().length < 1) out.push("Say who made it.");
-    if ($("f-desc").value.trim().length < 10) out.push("Describe the mod in at least a sentence.");
-    return out;
-  }
-
-  const GAME_LABELS = { "nabloolife-classic": "NaBlooLife (classic)", "nabloolife-overhaul": "NaBlooLife Overhaul" };
-
   async function sha256(bytes) {
     const digest = await crypto.subtle.digest("SHA-256", bytes);
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function localProblems() {
+    const out = [];
+    if (!picked) out.push("Pick a .js file from your device.");
+    if ($("f-desc").value.trim().length < 10) out.push("Describe the mod, or what changed, in at least a sentence.");
+    if (isUpdate()) {
+      if (!$("f-update-id").value) out.push("Pick the mod you are updating.");
+      if (!$("f-token").value.trim()) out.push("Enter your update token.");
+    } else {
+      if ($("f-name").value.trim().length < 2) out.push("Give the mod a name.");
+      if ($("f-author").value.trim().length < 1) out.push("Say who made it.");
+    }
+    return out;
   }
 
   async function preview() {
@@ -48,21 +55,29 @@
       $("preview").textContent = problems.join(" ");
       return;
     }
-    const entry = {
-      id: slug($("f-name").value),
-      name: $("f-name").value.trim(),
-      author: $("f-author").value.trim(),
-      description: $("f-desc").value.trim(),
-      category: $("f-cat").value,
-      game: $("f-game").value,
-      file: "/mods/" + slug($("f-name").value) + ".js",
-      size: picked.size,
-      updated: new Date().toISOString().slice(0, 10),
-    };
+    const entry = isUpdate()
+      ? {
+        updateId: $("f-update-id").value,
+        updateToken: "•••• saved token ••••",
+        description: $("f-desc").value.trim(),
+        category: $("f-cat").value,
+        file: "/mods/" + $("f-update-id").value + ".js",
+      }
+      : {
+        id: slug($("f-name").value),
+        name: $("f-name").value.trim(),
+        author: $("f-author").value.trim(),
+        description: $("f-desc").value.trim(),
+        category: $("f-cat").value,
+        game: $("f-game").value,
+        file: "/mods/" + slug($("f-name").value) + ".js",
+        size: picked.size,
+        updated: new Date().toISOString().slice(0, 10),
+      };
     try {
       entry.sha256 = await sha256(new Uint8Array(await picked.arrayBuffer()));
     } catch {
-      entry.sha256 = "not computed here, the server records it anyway";
+      entry.sha256 = "computed by the server instead";
     }
     $("preview").textContent = JSON.stringify(entry, null, 2);
   }
@@ -78,11 +93,45 @@
       return;
     }
     picked = file;
-    const name = file.name.replace(/\.js$/i, "");
-    if (!$("f-name").value.trim()) $("f-name").value = name;
+    if (!isUpdate() && !$("f-name").value.trim()) $("f-name").value = file.name.replace(/\.js$/i, "");
     $("drop-hint").textContent = file.name + " · " + Math.max(1, Math.round(file.size / 1024)) + " KB";
     setMsg("");
     preview();
+  }
+
+  function applyMode() {
+    const update = isUpdate();
+    $("new-fields").hidden = update;
+    $("update-fields").hidden = !update;
+    $("send").textContent = update ? "Upload update for review" : "Upload for review";
+    $("token-box").hidden = true;
+    setMsg("");
+    preview();
+  }
+
+  async function loadMods() {
+    try {
+      const res = await fetch("api/mods", { cache: "no-cache" });
+      if (!res.ok) return;
+      const data = await res.json();
+      published = Array.isArray(data.mods) ? data.mods : [];
+      const sel = $("f-update-id");
+      const keep = sel.value;
+      sel.innerHTML = "";
+      const opt = (label, value) => {
+        const o = document.createElement("option");
+        o.value = value;
+        o.textContent = label;
+        return o;
+      };
+      sel.appendChild(opt("Pick a mod...", ""));
+      published.forEach((m) => {
+        sel.appendChild(opt(m.name + " · v" + (Number(m.version) || 1) + " · " + (m.game === "nabloolife-overhaul" ? "Overhaul" : "Classic"), m.id));
+      });
+      if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    } catch {
+      // the form still works, the creator can type the id in if they know it
+    }
   }
 
   const input = $("f-file");
@@ -123,20 +172,40 @@
     }
   });
 
-  ["f-name", "f-author", "f-desc", "f-cat"].forEach((id) => $(id).addEventListener("input", preview));
+  ["f-name", "f-author", "f-desc", "f-cat", "f-game", "f-token", "f-update-id"].forEach((id) => {
+    const el = $(id);
+    if (el) el.addEventListener("input", preview);
+    if (el && el.tagName === "SELECT") el.addEventListener("change", preview);
+  });
+  $("f-mode").addEventListener("change", applyMode);
+
+  $("copy-token").onclick = async () => {
+    const text = $("token-value").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      setMsg("Token copied. Keep it somewhere you will find it again.");
+    } catch {
+      window.prompt("Copy this token:", text);
+    }
+  };
 
   $("send").onclick = async () => {
     const problems = localProblems();
     if (problems.length) return setMsg(problems.join(" "), true);
 
     const body = new FormData();
-    body.set("name", $("f-name").value.trim());
-    body.set("author", $("f-author").value.trim());
     body.set("description", $("f-desc").value.trim());
     body.set("category", $("f-cat").value);
-    body.set("game", $("f-game").value);
     body.set("file", picked, picked.name);
     if (pickedIcon) body.set("icon", pickedIcon, pickedIcon.name);
+    if (isUpdate()) {
+      body.set("updateId", $("f-update-id").value);
+      body.set("updateToken", $("f-token").value.trim());
+    } else {
+      body.set("name", $("f-name").value.trim());
+      body.set("author", $("f-author").value.trim());
+      body.set("game", $("f-game").value);
+    }
 
     $("send").disabled = true;
     setMsg("Uploading...");
@@ -145,19 +214,26 @@
       const type = res.headers.get("content-type") || "";
       const data = /json/i.test(type) ? await res.json().catch(() => ({})) : {};
       if (res.status === 405) {
-        throw new Error(
-          "The upload endpoint is not available (405), so the Pages Functions are not running on this " +
-          "deployment. Check that the Pages build output directory is \"dist\" and that functions/ is in the repository."
-        );
+        throw new Error("The upload endpoint is not available (405), so the Pages Functions are not running on this deployment. Check that the Pages build output directory is dist and that functions/ is in the repository.");
       }
       if (!res.ok) throw new Error(data.error || "The workshop answered with " + res.status + ".");
       setMsg(data.message || "Uploaded for review.");
       $("preview").textContent = JSON.stringify(data, null, 2);
+      if (data.updateToken) {
+        $("token-value").textContent = data.updateToken;
+        $("token-box").hidden = false;
+      }
+      if (isUpdate()) {
+        // the old token stays valid; clear the field so it is not left on screen
+        $("f-token").value = "";
+      }
     } catch (e) {
       setMsg(String((e && e.message) || e), true);
-      $("send").disabled = false;
+    } finally {
+      preview();
     }
   };
 
-  preview();
+  applyMode();
+  loadMods();
 })();

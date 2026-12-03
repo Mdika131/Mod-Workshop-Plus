@@ -38,9 +38,11 @@ cat > "$DIST/_headers" <<'HDR'
 /mod-workshop-plus.js
   Content-Disposition: attachment; filename="mod-workshop-plus.js"
   X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=0, must-revalidate
 /mod-workshop-overhaul.js
   Content-Disposition: attachment; filename="mod-workshop-overhaul.js"
   X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=0, must-revalidate
 HDR
 
 echo

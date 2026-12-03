@@ -27,6 +27,96 @@
   const FAB_GAP = 10;
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
+  /* ------------------------------------------------------- auto updates */
+  const VERSION = 2;
+  const AUTO_KEY = "mw-auto-update";
+  const TRACK_KEY = "mw-tracked-v2";
+  S.updates = [];
+  S.workshopUpdate = false;
+  let applyFn = null;
+  let updateChain = Promise.resolve();
+  const isOpen = () => !!(panel && panel.style.display !== "none");
+  const autoOn = () => { try { return localStorage.getItem(AUTO_KEY) !== "0"; } catch { return true; } };
+  const setAuto = (on) => { try { localStorage.setItem(AUTO_KEY, on ? "1" : "0"); } catch {} };
+  const tracked = () => {
+    try { const v = JSON.parse(localStorage.getItem(TRACK_KEY) || "[]"); return Array.isArray(v) ? v : []; }
+    catch { return []; }
+  };
+  const saveTracked = (list) => { try { localStorage.setItem(TRACK_KEY, JSON.stringify(list)); } catch {} };
+  const track = (m, extra) => {
+    const list = tracked().filter((x) => x && x.id !== m.id && x.name !== m.name);
+    list.push({
+      id: m.id, name: m.name, file: m.file,
+      version: Number(m.version) || 1, sha256: m.sha256 || "", updated: m.updated || "",
+      ...(extra || {}),
+    });
+    saveTracked(list);
+  };
+  const tell = (title, body) => {
+    try { if (typeof notice === "function") return notice(title, body, null, true); } catch {}
+    console.log("[mw-fab]", title, "-", body);
+  };
+  const newer = (fresh, rec) =>
+    (Number(fresh.version) || 1) > (Number(rec.version) || 1) ||
+    (!!fresh.sha256 && !!rec.sha256 && fresh.sha256 !== rec.sha256);
+
+  async function checkUpdates(index, apply) {
+    applyFn = apply;
+    const meta = index && index.meta ? index.meta : {};
+    S.workshopUpdate = (Number(meta.workshopVersion) || 0) > VERSION;
+    if (S.workshopUpdate) {
+      tell("Workshop update available", "Reload the game to get Mod Workshop+ v" + meta.workshopVersion + ".");
+    }
+    const byId = new Map(((index && index.mods) || []).map((m) => [m.id, m]));
+    const found = [];
+    tracked().forEach((rec) => {
+      const fresh = byId.get(rec.id);
+      if (fresh && newer(fresh, rec)) found.push({ rec, fresh });
+    });
+    S.updates = found;
+    if (isOpen()) renderList();
+    if (!found.length) return;
+    if (!autoOn()) {
+      tell("Update available", found.map((x) => x.fresh.name + " v" + (Number(x.fresh.version) || 1)).join(", ") + ". Turn auto-update on in Mod Workshop+ to install it.");
+      return;
+    }
+    // boot and the panel opening can both ask at once; one check at a time
+    updateChain = updateChain.then(() => applyUpdates());
+  }
+
+  async function applyUpdates() {
+    if (!applyFn || !S.updates.length) return;
+    const items = S.updates.slice();
+    S.updates = [];
+    if (isOpen()) renderList();
+    for (const item of items) {
+      // another check may have updated this one while we were waiting
+      const latest = tracked().find((x) => x.id === item.fresh.id);
+      if (latest && (Number(latest.version) || 1) >= (Number(item.fresh.version) || 1) && latest.sha256 === item.fresh.sha256) continue;
+      try {
+        const extra = await applyFn(item.rec, item.fresh);
+        track(item.fresh, extra || {});
+        tell("Mod updated", item.fresh.name + " is now v" + (Number(item.fresh.version) || 1) + ".");
+      } catch (e) {
+        tell("Update failed", item.fresh.name + ": " + String((e && e.message) || e));
+      }
+    }
+    if (isOpen()) renderList();
+  }
+
+  async function applyUpdate(rec, fresh) {
+    if (!api() || !api().addFile) throw new Error("this build has no Custom Mod Sources screen");
+    const old = api().list().find((m) => m && (m.id === rec.srcId || m.name === rec.name));
+    if (old) api().remove(old.id);
+    const res = await fetch(fresh.file, { cache: "no-store" });
+    if (!res.ok) throw new Error("the file answered with " + res.status + ".");
+    const text = await res.text();
+    const id = api().addFile(fresh.name, b64(new TextEncoder().encode(text)));
+    if (!id) throw new Error("the game could not store the new file");
+    api().toggle(id, true);
+    return { srcId: id };
+  }
+
 
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => "&" + { "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "#39" }[c] + ";");
@@ -91,6 +181,10 @@
       borderBottom: "1px solid rgba(255,255,255,.08)", flexShrink: "0",
     });
     panelTitle = el("div", { fontWeight: "bold", fontSize: "14px" }, { textContent: "Mod Workshop" });
+    const autoBtn = el("button", { background: "transparent", border: "none", color: "#fff", cursor: "pointer", fontSize: "11px", padding: "4px 6px" }, { type: "button", id: "mwAuto", textContent: autoOn() ? "Auto: on" : "Auto: off" });
+    autoBtn.onclick = () => { setAuto(!autoOn()); autoBtn.textContent = autoOn() ? "Auto: on" : "Auto: off"; renderList(); };
+    header.appendChild(autoBtn);
+
     const closeBtn = el("button", {
       background: "transparent", border: "none", color: "#fff",
       cursor: "pointer", padding: "0", fontSize: "22px", lineHeight: "1",
@@ -177,6 +271,7 @@
       const all = Array.isArray(data && data.mods) ? data.mods : [];
       const mine = all.filter((m) => m && m.id && m.name && safeFile(m.file) && (m.game || "nabloolife-classic") === GAME);
       S.mods = mine;
+      checkUpdates(data, applyUpdate);
       if (!mine.length && all.length) S.error = "Nothing in the workshop is tagged for NaBlooLife Overhaul yet.";
     } catch (e) {
       S.error = String((e && e.message) || e) || "Unknown error.";
@@ -204,6 +299,16 @@
     const parts = [];
     parts.push('<input id="mwSearch" placeholder="Search mods" spellcheck="false" autocomplete="off" value="' + esc(S.query) + '"' +
       ' style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid rgba(255,255,255,.15);border-radius:7px;font:inherit;font-size:13px;background:#2a2a2e;color:#fff;margin-bottom:6px">');
+    if (S.workshopUpdate) {
+      parts.push('<div style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.18);font-size:11px;line-height:1.45">A newer Mod Workshop+ is available. Reload the game to apply it.</div>');
+    }
+    if (S.updates && S.updates.length) {
+      parts.push('<div style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(51,178,73,.16);font-size:11px;line-height:1.45">' +
+        S.updates.length + " mod update" + (S.updates.length === 1 ? "" : "s") + ": " +
+        esc(S.updates.map((x) => x.fresh.name + " v" + (Number(x.fresh.version) || 1)).join(", ")) +
+        '<button type="button" id="mwUpdateNow" style="display:block;margin-top:6px;padding:6px 8px;border:0;border-radius:6px;background:#33b249;color:#fff;font:inherit;cursor:pointer">Update now</button></div>');
+    }
+
 
     if (loaderMissing()) {
       parts.push('<div style="padding:10px;font-size:12px;line-height:1.5">' +
@@ -275,6 +380,10 @@
     panelBody.querySelectorAll("[data-cat]").forEach((b) => { b.onclick = () => { S.category = b.dataset.cat; renderList(); }; });
     panelBody.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => { S.view = "detail"; S.currentId = b.dataset.open; renderDetail(S.currentId); }; });
     const r = panelBody.querySelector("#mwRetry");
+    const un = panelBody.querySelector("#mwUpdateNow");
+    if (un) un.onclick = () => applyUpdates();
+
+    
     if (r) r.onclick = () => loadIndex();
   }
 
@@ -354,6 +463,8 @@
       if (!id) return flash("The game could not store that mod. Storage may be full.");
       api().toggle(id, true);
       renderDetail(m.id);
+      track(m, { srcId: id });
+      renderDetail(m.id);
       flash("Installed and switched on. Switch it off any time in Settings \u2192 Custom Mod Sources.");
     } catch (e) {
       flash("Install failed: " + String((e && e.message) || e));
@@ -402,6 +513,7 @@
     on() {
       if (!document.body) return false;
       buildUI();
+      loadIndex();
       console.log("[mw-fab] panel up, index at " + INDEX_URL);
       return true;
     },

@@ -1,0 +1,8 @@
+{
+  "name": "Event Launcher",
+  "author": "You",
+  "description": "A modding tool for NaBlooLife Overhaul. Reindexes every loaded event pool, including life events, work events, coworker events, danger events and featured events, then lets you fire any of them immediately from an in-game screen. Search by name, filter by pool, fire a random one or rescan after other mods load. Work events need a job. Overhaul only.",
+  "category": "other",
+  "game": "nabloolife-overhaul",
+  "file": "event-launcher.js"
+}

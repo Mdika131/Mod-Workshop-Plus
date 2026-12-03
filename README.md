@@ -61,6 +61,30 @@ browser saves the file rather than displaying it as text. That is only about how
 a browser treats the link: `<script src>` and `fetch()` ignore the header, which
 is how the game itself and the panel load those files.
 
+## Updates and auto-update
+
+Every new mod gets an **update token** in the upload response, shown once. Only
+the digest is stored, in a private KV object (`creators.json`) that no read route
+exposes. To update a mod, the creator selects it on the submit page, enters that
+token and uploads the new file. Wrong token, no queue. Moderation still applies
+to updates: a moderator reads the new code and sees the previous version and
+hash beside it. Approving bumps `version`, replaces the file and keeps the
+original name, author and game. Removing a mod deletes its owner record too.
+
+The public index carries `meta.workshopVersion` and each entry carries a
+`version`. Both panels check it at game start and whenever they open. With
+auto-update on (the default, stored as `mw-auto-update`), a newer mod is
+replaced through the game's own loader or source store and a toast says what
+changed. With it off, nothing is touched until the player taps "Update now".
+The `Auto: on/off` button in the panel header is the setting, and it persists.
+
+The panels themselves update the same way, minus the silent part: a newer
+`workshopVersion` produces "reload the game to apply". The panel files are
+served with `Cache-Control: max-age=0, must-revalidate`, so the next game boot
+actually fetches the new file. A mod update that already changed save data may
+need a reload to clear the old version's effects; the game's own loader says so
+too.
+
 ## Setup
 
 No domain and no GitHub needed. Cloudflare hands out a free `https://<project>.pages.dev`
@@ -156,6 +180,7 @@ had no business being able to publish.
       "description": "Fires a tax event every five years.",
       "category": "events",
       "file": "https://<your-domain>/mods/yearly-tax-event.js",
+      "version": 1,
       "sha256": "64 hex characters, recorded at approval",
       "size": 12345,
       "updated": "2026-12-02",

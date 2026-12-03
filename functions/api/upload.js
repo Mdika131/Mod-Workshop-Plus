@@ -1,9 +1,13 @@
 /* POST /api/upload — a creator sends a .js from their device.
  *
- * The file is stored unapproved, under pending/, with a pending.json entry
- * carrying what the moderator needs (size, sha256, scan signals). Nothing
- * here is public: only POST /api/moderate with the moderator token moves a
- * submission into the index that the game and the browse page read.
+ * New mods mint a one-time update token, stored here only as a digest. Updates
+ * carry that token and the id of the published mod; the token is checked here
+ * before the file is accepted, but a moderator still has to approve the new
+ * code before anything changes for players.
+ *
+ * The file is stored unapproved under pending/, with a pending.json entry
+ * carrying what the moderator needs (size, sha256, scan signals, and for
+ * updates the previous version and hash). Nothing here is public.
  */
 import {
   ok,
@@ -14,13 +18,15 @@ import {
   readTextLimited,
   readImageLimited,
   scanCode,
-  slugify,
   cleanText,
   readIndex,
   readPending,
   writePending,
+  readOwners,
+  verifyToken,
   store,
   sha256Hex,
+  newToken,
   baseUrl,
   originAllowed,
   burstLimited,
@@ -42,24 +48,45 @@ export async function onRequestPost(context) {
     return fail(400, "The upload could not be read. Send it as a normal form.");
   }
 
-  const name = cleanText(form.get("name"), 80);
-  const author = cleanText(form.get("author"), 60);
-  const description = cleanText(form.get("description"), 2000);
-  const category = cleanText(form.get("category"), 24).toLowerCase();
-  const game = cleanText(form.get("game"), 40).toLowerCase();
+  const index = await readIndex(env);
+  const pending = await readPending(env);
+  const owners = await readOwners(env);
+
+  const updateId = cleanText(form.get("updateId"), 80).toLowerCase();
+  const updateToken = cleanText(form.get("updateToken"), 200);
+  const target = updateId ? index.mods.find((m) => m.id === updateId) : null;
+  const isUpdate = !!target;
+
+  if (updateId && !target) {
+    return fail(404, "That mod is not in the workshop. Ask a moderator if it was removed.");
+  }
+  if (isUpdate) {
+    const owner = owners.owners[updateId];
+    if (!owner || !(await verifyToken(updateToken, owner.tokenHash))) {
+      return fail(403, "That update token does not match this mod. The token comes from the original upload.");
+    }
+    if (pending.pending.some((p) => p.id === updateId)) {
+      return fail(409, "An update to this mod is already waiting for review.");
+    }
+  }
+
   const file = form.get("file");
   const icon = form.get("icon");
-
   if (!file || typeof file !== "object" || !("arrayBuffer" in file)) {
     return fail(400, "Pick a .js file from your device first.");
   }
-  if (!FILE_RE.test(slugify(name) + ".js") && !FILE_RE.test(name + ".js")) {
-    return fail(400, "The mod name has to produce a plain file name, like yearly-tax-event.js.");
-  }
+
+  /* An update keeps the published name, author and game. Only the code,
+   * description and category can change, so a token cannot rename a mod. */
+  const name = isUpdate ? cleanText(target.name, 80) : cleanText(form.get("name"), 80);
+  const author = isUpdate ? cleanText(target.author, 60) : cleanText(form.get("author"), 60);
+  const game = isUpdate ? cleanText(target.game, 40) : cleanText(form.get("game"), 40).toLowerCase();
+  const description = cleanText(form.get("description"), 2000);
+  const category = cleanText(form.get("category"), 24).toLowerCase();
 
   const check = validateDraft({ name, author, description, category, game }, env);
   if (!check.ok) return fail(400, check.errors.join(" "));
-  const { id } = check.draft;
+  const id = check.draft.id;
 
   const code = await readTextLimited(file, limits(env));
   if (code.error) return fail(400, code.error);
@@ -71,10 +98,8 @@ export async function onRequestPost(context) {
     if (iconInfo.error) return fail(400, iconInfo.error);
   }
 
-  const index = await readIndex(env);
-  const pending = await readPending(env);
-  if (index.mods.some((m) => m.id === id)) {
-    return fail(409, 'A mod called "' + id + '" is already published. Pick a different name.');
+  if (!isUpdate && index.mods.some((m) => m.id === id)) {
+    return fail(409, 'A mod called "' + id + '" is already published. Use "Update a mod" instead.');
   }
   if (pending.pending.some((p) => p.id === id)) {
     return fail(409, 'A mod called "' + id + '" is already waiting for review. Pick a different name.');
@@ -91,6 +116,11 @@ export async function onRequestPost(context) {
     await S.put(iconKey, iconInfo.bytes);
   }
 
+  /* the plaintext token exists in this response and nowhere else; the stored
+   * digest only becomes an owner record when a moderator approves the mod */
+  const token = isUpdate ? null : newToken();
+  const tokenHash = token ? await sha256Hex(new TextEncoder().encode(token)) : null;
+
   const entry = {
     id,
     name: check.draft.name,
@@ -98,6 +128,11 @@ export async function onRequestPost(context) {
     description: check.draft.description,
     category: check.draft.category,
     game: check.draft.game,
+    kind: isUpdate ? "update" : "new",
+    ...(isUpdate ? {
+      previousVersion: Number(target.version) || 1,
+      previousSha: target.sha256 || "",
+    } : { tokenHash }),
     fileKey,
     iconKey,
     sha256: hash,
@@ -111,12 +146,18 @@ export async function onRequestPost(context) {
   const base = baseUrl(request, env);
   return ok({
     id,
-    message:
-      "Uploaded. It is waiting for review and is not public yet. Once a moderator approves it, " +
-      "players install it from " + base + "/mods/" + id + ".js",
+    kind: entry.kind,
+    version: entry.kind === "update" ? entry.previousVersion + 1 : 1,
+    message: isUpdate
+      ? "Update received. It goes live for players only after a moderator approves it."
+      : "Uploaded. It is waiting for review and is not public yet.",
     file: base + "/mods/" + id + ".js",
     sha256: hash,
     review: "pending",
+    ...(token ? {
+      updateToken: token,
+      tokenWarning: "Save this token somewhere safe. You need it to update this mod later. Nobody can show it to you again, not even the moderator.",
+    } : {}),
   });
 }
 
