@@ -100,6 +100,7 @@
     const update = isUpdate();
     $("new-fields").hidden = update;
     $("update-fields").hidden = !update;
+    $("drop-label").textContent = update ? "New version of your mod (.js file)" : "Your mod (.js file)";
     $("send").textContent = update ? "Upload update for review" : "Upload for review";
     $("token-box").hidden = true;
     $("found-mod").textContent = "Enter the token and check which mod it belongs to.";
