@@ -26,14 +26,36 @@
   </div>
 
   <div class="form-grid">
+    <label class="field">
+      <span class="field-label">New mod or an update?</span>
+      <select id="f-mode">
+        <option value="new" selected>New mod</option>
+        <option value="update">Update an existing mod</option>
+      </select>
+    </label>
+
+    <div id="update-fields" hidden>
+      <label class="field">
+        <span class="field-label">Your update token</span>
+        <input id="f-token" type="password" placeholder="saved when you first uploaded the mod" autocomplete="off">
+        <span class="field-label">The token tells us which mod is yours, so there is no list to pick from. A moderator still reads every update before players get it.</span>
+      </label>
+      <div class="card">
+        <div id="found-mod" class="card-sub">Enter the token and check which mod it belongs to.</div>
+        <div class="card-actions"><button id="find-mod" class="btn btn-quiet" type="button">Find my mod</button></div>
+      </div>
+    </div>
+
     <div class="drop" id="drop">
       <img class="drop-icon" src="assets/placeholder.svg" alt="" aria-hidden="true">
       <label class="field drop-label" for="f-file">
-        <span class="field-label">Your mod (.js file)</span>
+        <span class="field-label" id="drop-label">Your mod (.js file)</span>
         <input id="f-file" type="file" accept=".js,text/javascript,application/javascript" autocomplete="off">
       </label>
       <p class="drop-hint" id="drop-hint">Drop a .js file here, or pick one from your device. Limit: 100 MB.</p>
     </div>
+
+    <div id="new-fields">
 
     <label class="field">
       <span class="field-label">Mod name</span>
@@ -43,10 +65,6 @@
     <label class="field">
       <span class="field-label">Author (your handle)</span>
       <input id="f-author" type="text" placeholder="your handle" autocomplete="off">
-    </label>
-    <label class="field">
-      <span class="field-label">Description</span>
-      <textarea id="f-desc" placeholder="What the mod does, in one or two sentences."></textarea>
     </label>
     <label class="field">
       <span class="field-label">Category</span>
@@ -67,11 +85,28 @@
         <option value="nabloolife-classic" selected>NaBlooLife (classic)</option>
         <option value="nabloolife-overhaul">NaBlooLife Overhaul</option>
       </select>
-      <span class="field-label">The two games use different mod APIs.</span>
+      <span class="field-label">The two games use different mod APIs, so a mod only works on the one it was written for.</span>
+    </label>
+    <label class="field">
+      <span class="field-label">Version (e.g. 1.0.0, v1.2.3-beta)</span>
+      <input id="f-version" type="text" placeholder="1.0.0" autocomplete="off">
+      <span class="field-label">Leave blank for v1.0.0. Shown in game and on the web.</span>
+    </label>
+    <label class="field">
+      <span class="field-label">Changelog (JSON array)</span>
+      <textarea id="f-changelog" placeholder='[{"version": "1.0.0", "changes": ["Initial release"]}]' autocomplete="off"></textarea>
+      <span class="field-label">Optional. Array of {version, changes: [...], date}. Shown on the web only, never in game.</span>
     </label>
     <label class="field">
       <span class="field-label">Icon (optional, .png .jpg .webp .gif)</span>
       <input id="f-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif" autocomplete="off">
+    </label>
+
+    </div>
+
+    <label class="field">
+      <span class="field-label">Description (or what changed in this version)</span>
+      <textarea id="f-desc" placeholder="What the mod does, in one or two sentences."></textarea>
     </label>
 
     <div>

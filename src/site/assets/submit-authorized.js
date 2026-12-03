@@ -1,5 +1,6 @@
-/* Authorized submit page: higher limits, hidden from public.
- * Same logic as submit.js but with 5 MB code / 2 MB icon limits. */
+/* Authorized submit page: same features as the public form (update mode,
+ * version, changelog) with 100 MB code / 5 MB icon limits.
+ */
 (() => {
   "use strict";
 
@@ -18,6 +19,9 @@
   let picked = null;
   let pickedIcon = null;
 
+  const mode = () => $("f-mode").value;
+  const isUpdate = () => mode() === "update";
+
   function setMsg(text, isError) {
     const el = $("msg");
     el.textContent = text || "";
@@ -29,12 +33,24 @@
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
+  function parseChangelog() {
+    try { return JSON.parse($("f-changelog").value || "[]"); } catch { return []; }
+  }
+
   function localProblems() {
     const out = [];
     if (!picked) out.push("Pick a .js file from your device.");
-    if ($("f-name").value.trim().length < 2) out.push("Give the mod a name.");
-    if ($("f-author").value.trim().length < 1) out.push("Say who made it.");
-    if ($("f-desc").value.trim().length < 10) out.push("Describe the mod in at least a sentence.");
+    if ($("f-desc").value.trim().length < 10) out.push("Describe the mod, or what changed, in at least a sentence.");
+    if (isUpdate()) {
+      if (!$("f-token").value.trim()) out.push("Enter your update token.");
+    } else {
+      if ($("f-name").value.trim().length < 2) out.push("Give the mod a name.");
+      if ($("f-author").value.trim().length < 1) out.push("Say who made it.");
+      const version = $("f-version").value.trim();
+      if (version && !/^v?\d+(\.\d+){0,2}(-[a-z0-9.-]+)?$/i.test(version)) {
+        out.push("Version must be like 1.0.0, v1.2, or 2.0.0-beta");
+      }
+    }
     return out;
   }
 
@@ -45,17 +61,28 @@
       $("preview").textContent = problems.join(" ");
       return;
     }
-    const entry = {
-      id: slug($("f-name").value),
-      name: $("f-name").value.trim(),
-      author: $("f-author").value.trim(),
-      description: $("f-desc").value.trim(),
-      category: $("f-cat").value,
-      game: $("f-game").value,
-      file: "/mods/" + slug($("f-name").value) + ".js",
-      size: picked.size,
-      updated: new Date().toISOString().slice(0, 10),
-    };
+    const entry = isUpdate()
+      ? {
+        updateToken: "•••• saved token ••••",
+        mod: $("found-mod").dataset.mod || "checked below",
+        description: $("f-desc").value.trim(),
+        category: $("f-cat").value,
+        version: "auto-bumped on approval",
+        changelog: parseChangelog(),
+      }
+      : {
+        id: slug($("f-name").value),
+        name: $("f-name").value.trim(),
+        author: $("f-author").value.trim(),
+        description: $("f-desc").value.trim(),
+        category: $("f-cat").value,
+        game: $("f-game").value,
+        version: $("f-version").value.trim() || "1.0.0",
+        changelog: parseChangelog(),
+        file: "/mods/" + slug($("f-name").value) + ".js",
+        size: picked.size,
+        updated: new Date().toISOString().slice(0, 10),
+      };
     try {
       entry.sha256 = await sha256(new Uint8Array(await picked.arrayBuffer()));
     } catch {
@@ -75,13 +102,50 @@
       return;
     }
     picked = file;
-    if (!$("f-name").value.trim()) $("f-name").value = file.name.replace(/\.js$/i, "");
+    if (!isUpdate() && !$("f-name").value.trim()) $("f-name").value = file.name.replace(/\.js$/i, "");
     const displaySize = file.size >= 1024 * 1024
       ? (file.size / (1024 * 1024)).toFixed(1) + " MB"
       : Math.max(1, Math.round(file.size / 1024)) + " KB";
     $("drop-hint").textContent = file.name + " · " + displaySize;
     setMsg("");
     preview();
+  }
+
+  function applyMode() {
+    const update = isUpdate();
+    $("new-fields").hidden = update;
+    $("update-fields").hidden = !update;
+    $("drop-label").textContent = update ? "New version of your mod (.js file)" : "Your mod (.js file)";
+    $("send").textContent = update ? "Upload update for review" : "Upload for review";
+    $("token-box").hidden = true;
+    $("found-mod").textContent = "Enter the token and check which mod it belongs to.";
+    delete $("found-mod").dataset.mod;
+    setMsg("");
+    preview();
+  }
+
+  async function findMod() {
+    const token = $("f-token").value.trim();
+    if (!token) return setMsg("Enter your update token first.", true);
+    setMsg("Looking up that token...");
+    try {
+      const res = await fetch("api/identify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      const type = res.headers.get("content-type") || "";
+      const data = /json/i.test(type) ? await res.json().catch(() => ({})) : {};
+      if (!res.ok) throw new Error(data.error || "Could not check that token.");
+      $("found-mod").textContent = data.message || data.name || "Token accepted.";
+      $("found-mod").dataset.mod = data.name || "";
+      setMsg("");
+      preview();
+    } catch (e) {
+      $("found-mod").textContent = "Not found. Check the token you saved.";
+      delete $("found-mod").dataset.mod;
+      setMsg(String((e && e.message) || e), true);
+    }
   }
 
   const input = $("f-file");
@@ -96,7 +160,7 @@
       return;
     }
     if (f.size > MAX_ICON) {
-      setMsg("That icon is over the 2 MB limit.", true);
+      setMsg("That icon is over the 5 MB limit.", true);
       return;
     }
     pickedIcon = f;
@@ -122,21 +186,44 @@
     }
   });
 
-  ["f-name", "f-author", "f-desc", "f-cat", "f-game"].forEach((id) => $(id).addEventListener("input", preview));
+  ["f-name", "f-author", "f-desc", "f-cat", "f-game", "f-version", "f-changelog", "f-token"].forEach((id) => {
+    const el = $(id);
+    if (el) el.addEventListener("input", preview);
+    if (el && el.tagName === "SELECT") el.addEventListener("change", preview);
+  });
+  $("f-mode").addEventListener("change", applyMode);
+  $("find-mod").addEventListener("click", findMod);
+
+  $("copy-token").onclick = async () => {
+    const text = $("token-value").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      setMsg("Token copied. Keep it somewhere you will find it again.");
+    } catch {
+      window.prompt("Copy this token:", text);
+    }
+  };
 
   $("send").onclick = async () => {
     const problems = localProblems();
     if (problems.length) return setMsg(problems.join(" "), true);
 
     const body = new FormData();
-    body.set("name", $("f-name").value.trim());
-    body.set("author", $("f-author").value.trim());
     body.set("description", $("f-desc").value.trim());
     body.set("category", $("f-cat").value);
-    body.set("game", $("f-game").value);
     body.set("file", picked, picked.name);
     body.set("authorized", "true");
     if (pickedIcon) body.set("icon", pickedIcon, pickedIcon.name);
+    if (isUpdate()) {
+      body.set("updateToken", $("f-token").value.trim());
+    } else {
+      body.set("name", $("f-name").value.trim());
+      body.set("author", $("f-author").value.trim());
+      body.set("game", $("f-game").value);
+      body.set("version", $("f-version").value.trim() || "1.0.0");
+      const changelogVal = $("f-changelog").value.trim();
+      body.set("changelog", changelogVal || "[]");
+    }
 
     $("send").disabled = true;
     setMsg("Uploading...");
@@ -151,6 +238,7 @@
         $("token-value").textContent = data.updateToken;
         $("token-box").hidden = false;
       }
+      if (isUpdate()) $("f-token").value = "";
     } catch (e) {
       setMsg(String((e && e.message) || e), true);
     } finally {
@@ -158,5 +246,5 @@
     }
   };
 
-  preview();
+  applyMode();
 })();
