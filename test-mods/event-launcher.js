@@ -105,24 +105,22 @@
     }
 
     // openEvent blocks prison scenes unless jail is set, and blocks modern text
-    // in the 1800s. Both are gates for normal play, not for a modding tool.
+    // when state.era is "1800s". Both are normal play gates. Setting jail on the
+    // wrapper and briefly moving era off "1800s" gets past them without touching
+    // any const binding the game owns.
     const hadJail = Object.prototype.hasOwnProperty.call(event, "jail");
     const oldJail = event.jail;
-    let oldModern = null;
-    let patchedModern = false;
+    const oldEra = state.era;
+    const patchedEra = oldEra === "1800s";
     event.jail = true;
+    if (patchedEra) state.era = "modern";
     try {
-      if (typeof isModernText === "function") {
-        oldModern = isModernText;
-        isModernText = () => false;
-        patchedModern = true;
-      }
       openEvent(event);
     } catch (error) {
       console.warn(`[${ID}] openEvent failed for ${entry.title}`, error);
       notice("Event Launcher", "The game refused that event. Check the console.", null, true);
     } finally {
-      if (patchedModern) isModernText = oldModern;
+      if (patchedEra) state.era = oldEra;
       if (hadJail) event.jail = oldJail;
       else delete event.jail;
     }

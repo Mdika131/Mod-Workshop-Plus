@@ -85,6 +85,10 @@ actually fetches the new file. A mod update that already changed save data may
 need a reload to clear the old version's effects; the game's own loader says so
 too.
 
+The puzzle button starts a little in from the right edge, and wherever the
+player drags it is saved (`mw-fab-position`) and restored on every game start.
+The panel opens relative to that saved spot.
+
 ## Setup
 
 No domain and no GitHub needed. Cloudflare hands out a free `https://<project>.pages.dev`

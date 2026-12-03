@@ -176,6 +176,26 @@
     encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="8" fill="#242429"/><path d="M12 18h12M18 12v12" stroke="#9aa0a8" stroke-width="2" stroke-linecap="round"/></svg>');
   const iconSrc = (m) => (safeFile(m.icon) ? safeFile(m.icon) : FALLBACK_ICON);
 
+
+  /* The player's own spot wins over the default. Saved on release, not on
+   * every move, and clamped so a smaller screen cannot strand the button. */
+  const POS_KEY = "mw-fab-position";
+  const savedPos = () => {
+    try {
+      const p = JSON.parse(localStorage.getItem(POS_KEY) || "null");
+      if (!p || !Number.isFinite(p.left) || !Number.isFinite(p.top)) return null;
+      return {
+        left: Math.max(4, Math.min(innerWidth - FAB_SIZE - 4, p.left)),
+        top: Math.max(4, Math.min(innerHeight - FAB_SIZE - 4, p.top)),
+      };
+    } catch { return null; }
+  };
+  const savePos = () => {
+    if (!fab) return;
+    const r = fab.getBoundingClientRect();
+    try { localStorage.setItem(POS_KEY, JSON.stringify({ left: r.left, top: r.top })); } catch {}
+  };
+
   let fab, panel, panelBody, panelTitle;
 
   function el(tag, style, props) {
@@ -187,7 +207,7 @@
 
   function buildUI() {
     fab = el("button", {
-      position: "fixed", zIndex: 2147483000, right: "14px", bottom: "90px",
+      position: "fixed", zIndex: 2147483000, right: "62px", bottom: "90px",
       width: FAB_SIZE + "px", height: FAB_SIZE + "px", borderRadius: "50%",
       border: "none", background: "#222", color: "#fff", fontSize: "22px",
       lineHeight: FAB_SIZE + "px", textAlign: "center", padding: "0",
@@ -195,6 +215,11 @@
       touchAction: "none", userSelect: "none",
     }, { id: "mwFab", type: "button", textContent: "\u{1F9E9}" });
     fab.setAttribute("aria-label", "Mod Workshop+");
+    const pos = savedPos();
+    if (pos) {
+      fab.style.left = pos.left + "px"; fab.style.top = pos.top + "px";
+      fab.style.right = "auto"; fab.style.bottom = "auto";
+    }
 
     panel = el("div", {
       position: "fixed", zIndex: 2147483000, right: "14px", bottom: "148px",
@@ -253,8 +278,8 @@
       fab.style.right = "auto"; fab.style.bottom = "auto";
       if (panel.style.display !== "none") positionPanel(left, top);
     });
-    fab.addEventListener("pointerup", () => { dragging = false; fab.style.cursor = "grab"; });
-    fab.addEventListener("pointercancel", () => { dragging = false; fab.style.cursor = "grab"; });
+    fab.addEventListener("pointerup", () => { dragging = false; fab.style.cursor = "grab"; savePos(); });
+    fab.addEventListener("pointercancel", () => { dragging = false; fab.style.cursor = "grab"; savePos(); });
   }
 
   function positionPanel(fabLeft, fabTop) {
