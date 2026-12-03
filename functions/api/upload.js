@@ -101,13 +101,14 @@ export async function onRequestPost(context) {
   if (!check.ok) return fail(400, check.errors.join(" "));
   const id = check.draft.id;
 
-  const code = await readTextLimited(file, limits(env));
+  const authorized = cleanText(form.get("authorized"), 10) === "true";
+  const code = await readTextLimited(file, limits(env, authorized));
   if (code.error) return fail(400, code.error);
   if (code.bytes < 8) return fail(400, "That .js file is empty.");
 
   let iconInfo = null;
   if (icon && typeof icon === "object" && "arrayBuffer" in icon && icon.size) {
-    iconInfo = await readImageLimited(icon, iconLimits(env));
+    iconInfo = await readImageLimited(icon, iconLimits(env, authorized));
     if (iconInfo.error) return fail(400, iconInfo.error);
   }
 

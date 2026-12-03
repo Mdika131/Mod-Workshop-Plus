@@ -58,14 +58,16 @@ export const entryUrlOk = (url) => !!safeUrl(url);
 
 /* ------------------------------------------------------------------ limits */
 
-export function limits(env) {
+export function limits(env, authorized = false) {
+  const defaultMax = authorized ? 100 * 1024 * 1024 : 1024 * 1024;
   const n = Number(env.MAX_UPLOAD_BYTES);
-  return Number.isFinite(n) && n > 0 ? n : MAX_BYTES_DEFAULT;
+  return Number.isFinite(n) && n > 0 ? n : defaultMax;
 }
 
-export function iconLimits(env) {
+export function iconLimits(env, authorized = false) {
+  const defaultMax = authorized ? 5 * 1024 * 1024 : 512 * 1024;
   const n = Number(env.ICON_MAX_BYTES);
-  return Number.isFinite(n) && n > 0 ? n : ICON_MAX_BYTES_DEFAULT;
+  return Number.isFinite(n) && n > 0 ? n : defaultMax;
 }
 
 /* --------------------------------------------------------------- validation */
