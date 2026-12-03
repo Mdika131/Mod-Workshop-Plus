@@ -229,7 +229,7 @@ export function store(env) {
 
 /* meta.workshopVersion is what the in-game panels compare against, so they
  * can tell the player a newer workshop is available the next time they load. */
-export const WORKSHOP_VERSION = 3;
+export const WORKSHOP_VERSION = 4;
 
 export async function readIndex(env) {
   const obj = await store(env).get("index.json");
@@ -238,9 +238,12 @@ export async function readIndex(env) {
     const data = JSON.parse(await obj.text());
     if (!data || !Array.isArray(data.mods)) return { version: 1, meta: { workshopVersion: WORKSHOP_VERSION, updatedAt: "" }, mods: [] };
     const meta = data.meta && typeof data.meta === "object" ? data.meta : {};
+    // The version comes from code, never from the stored index. Otherwise a
+    // deploy that only updates the panel leaves the old number in KV and
+    // nobody is ever told there is a newer workshop.
     return {
       version: 1,
-      meta: { workshopVersion: Number(meta.workshopVersion) || WORKSHOP_VERSION, updatedAt: String(meta.updatedAt || "") },
+      meta: { workshopVersion: WORKSHOP_VERSION, updatedAt: String(meta.updatedAt || "") },
       mods: data.mods,
     };
   } catch {

@@ -28,7 +28,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 3;
+  const VERSION = 4;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -65,7 +65,7 @@
     const meta = index && index.meta ? index.meta : {};
     S.workshopUpdate = (Number(meta.workshopVersion) || 0) > VERSION;
     if (S.workshopUpdate) {
-      tell("Workshop update available", "Reload the game to get Mod Workshop+ v" + meta.workshopVersion + ".");
+      tell("Workshop update available", "Mod Workshop+ v" + meta.workshopVersion + " is out. Open the panel's download link in a browser, then re-add the file under Settings \u2192 Custom Mod Sources. This build keeps its own copy, so a reload alone cannot replace it.");
     }
     const byId = new Map(((index && index.mods) || []).map((m) => [m.id, m]));
     const found = [];
@@ -359,7 +359,7 @@
     parts.push('<input id="mwSearch" placeholder="Search mods" spellcheck="false" autocomplete="off" value="' + esc(S.query) + '"' +
       ' style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid rgba(255,255,255,.15);border-radius:7px;font:inherit;font-size:13px;background:#2a2a2e;color:#fff;margin-bottom:6px">');
     if (S.workshopUpdate) {
-      parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.18);font-size:11px;line-height:1.45">A newer Mod Workshop+ is available. Reload the game to apply it.</div>');
+      parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.18);font-size:11px;line-height:1.45">A newer Mod Workshop+ is available. Download the updated file from the workshop site and re-add it under Settings \u2192 Custom Mod Sources; this build keeps its own copy.</div>');
     }
     if (S.updates && S.updates.length) {
       parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(51,178,73,.16);font-size:11px;line-height:1.45">' +
