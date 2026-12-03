@@ -41,7 +41,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 2;
+  const VERSION = 4;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -85,7 +85,11 @@
     S.workshopUpdate = Number.isFinite(published) && published !== VERSION;
     if (S.workshopUpdate) {
       tell("Workshop update available", "Mod Workshop+ v" + meta.workshopVersion + " is installing now.");
-      updateChain = updateChain.then(() => selfUpdate(meta.workshopVersion));
+      updateChain = updateChain.then(() => {
+        if (selfSourceId) return selfUpdate(meta.workshopVersion);
+        // this copy is older than the self-updater, so it cannot move itself
+        tell("Workshop update", "Re-add Mod Workshop+ from the workshop site to get v" + meta.workshopVersion + ".");
+      });
     }
     const byId = new Map(((index && index.mods) || []).map((m) => [m.id, m]));
     const found = [];
