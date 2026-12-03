@@ -29,7 +29,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 2;
+  const VERSION = 3;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -205,7 +205,41 @@
     return e;
   }
 
+
+  /* A small design system, injected once. Uses the ids and data attributes the
+     panel already renders, so the game's own CSS cannot collide with it. */
+  function ensureStyle() {
+    if (document.getElementById("mwPlusStyle")) return;
+    const s = document.createElement("style");
+    s.id = "mwPlusStyle";
+    s.textContent = [
+      "#mwFab{background:linear-gradient(145deg,#ff6338,#b53213)!important;border:1px solid rgba(255,255,255,.22)!important;box-shadow:0 8px 22px rgba(226,64,31,.5)!important;transition:transform .14s ease,box-shadow .14s ease!important}",
+      "#mwFab:hover{transform:scale(1.05)}",
+      "#mwFab:active{transform:scale(.94)}",
+      "#mwPanel{background:rgba(18,18,22,.97)!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:16px!important;box-shadow:0 20px 54px rgba(0,0,0,.65)!important;backdrop-filter:blur(18px)!important;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important}",
+      "#mwPanel>div:first-child{background:linear-gradient(120deg,rgba(226,64,31,.28),rgba(226,64,31,.04) 70%,transparent)!important;padding:11px 10px 11px 14px!important}",
+      "#mwBody{padding:10px!important}",
+      "#mwBody::-webkit-scrollbar{width:6px}",
+      "#mwBody::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:99px}",
+      "#mwSearch{background:#202026!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:12px!important;padding:10px 12px!important;box-shadow:inset 0 1px 2px rgba(0,0,0,.25)!important}",
+      "#mwSearch:focus{border-color:rgba(226,64,31,.85)!important;outline:none!important;box-shadow:0 0 0 3px rgba(226,64,31,.18)!important}",
+      "[data-cat]{border:1px solid transparent!important;border-radius:999px!important;padding:6px 13px!important;font-weight:700!important;transition:background .15s,transform .15s!important}",
+      "[data-cat]:hover{transform:translateY(-1px)}",
+      "[data-cat][aria-pressed='true']{background:linear-gradient(120deg,#e2401f,#b53213)!important;box-shadow:0 4px 12px rgba(226,64,31,.35)!important}",
+      "[data-open]{display:flex!important;align-items:center;gap:10px;width:100%;padding:10px 8px!important;border:1px solid transparent!important;border-radius:12px!important;background:rgba(255,255,255,.035)!important;margin-bottom:6px!important;transition:background .15s,border-color .15s,transform .15s!important}",
+      "[data-open]:hover{background:rgba(255,255,255,.09)!important;border-color:rgba(255,255,255,.12)!important;transform:translateX(2px)}",
+      "[data-open] img{border-radius:8px;background:#2a2a30}",
+      "#mwInstall,#mwRetry,#mwUpdateNow{background:linear-gradient(120deg,#3ec65a,#239538)!important;border:0!important;border-radius:11px!important;box-shadow:0 6px 16px rgba(51,178,73,.3)!important;font-weight:800!important;transition:transform .14s!important}",
+      "#mwInstall:hover,#mwRetry:hover,#mwUpdateNow:hover{transform:translateY(-1px)}",
+      "#mwBack,#mwVerify,#mwRemove{color:#b9bec8!important;font-weight:600!important}",
+      "#mwBack:hover,#mwVerify:hover,#mwRemove:hover{color:#fff!important}",
+      ".mwp-notice{border:1px solid rgba(226,64,31,.35)!important;background:linear-gradient(120deg,rgba(226,64,31,.16),rgba(226,64,31,.06))!important;border-radius:12px!important;padding:11px 12px!important;line-height:1.55!important}",
+    ].join("");
+    (document.head || document.documentElement).appendChild(s);
+  }
+
   function buildUI() {
+    ensureStyle();
     fab = el("button", {
       position: "fixed", zIndex: 2147483000, right: "62px", bottom: "90px",
       width: FAB_SIZE + "px", height: FAB_SIZE + "px", borderRadius: "50%",
@@ -342,10 +376,10 @@
     parts.push('<input id="mwSearch" placeholder="Search mods" spellcheck="false" autocomplete="off" value="' + esc(S.query) + '"' +
       ' style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid rgba(255,255,255,.15);border-radius:7px;font:inherit;font-size:13px;background:#2a2a2e;color:#fff;margin-bottom:6px">');
     if (S.workshopUpdate) {
-      parts.push('<div style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.18);font-size:11px;line-height:1.45">A newer Mod Workshop+ is available. Reload the game to apply it.</div>');
+      parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.18);font-size:11px;line-height:1.45">A newer Mod Workshop+ is available. Reload the game to apply it.</div>');
     }
     if (S.updates && S.updates.length) {
-      parts.push('<div style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(51,178,73,.16);font-size:11px;line-height:1.45">' +
+      parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(51,178,73,.16);font-size:11px;line-height:1.45">' +
         S.updates.length + " mod update" + (S.updates.length === 1 ? "" : "s") + ": " +
         esc(S.updates.map((x) => x.fresh.name + " v" + (Number(x.fresh.version) || 1)).join(", ")) +
         '<button type="button" id="mwUpdateNow" style="display:block;margin-top:6px;padding:6px 8px;border:0;border-radius:6px;background:#33b249;color:#fff;font:inherit;cursor:pointer">Update now</button></div>');
@@ -395,7 +429,7 @@
       }
     }
 
-    parts.push('<div style="margin-top:14px;padding:9px;border-radius:7px;background:rgba(226,64,31,.14);font-size:10px;line-height:1.45;opacity:.95">' +
+    parts.push('<div class="mwp-notice" style="margin-top:14px;padding:9px;border-radius:7px;background:rgba(226,64,31,.14);font-size:10px;line-height:1.45;opacity:.95">' +
       "Mods are plain .js files that run with the same power as the game. Nobody here checks them for safety. " +
       "Only install code from people you trust.</div>");
 
@@ -445,7 +479,7 @@
       '</div>');
 
     if (on) {
-      parts.push('<div style="margin-top:12px;padding:9px;border-radius:7px;background:rgba(51,178,73,.15);font-size:12px;text-align:center">Installed. It loads by itself every time the game starts.</div>');
+      parts.push('<div class="mwp-notice" style="margin-top:12px;padding:9px;border-radius:7px;background:rgba(51,178,73,.15);font-size:12px;text-align:center">Installed. It loads by itself every time the game starts.</div>');
     } else {
       parts.push('<button type="button" id="mwInstall" style="display:block;width:100%;margin-top:12px;padding:11px;border:0;border-radius:7px;background:#33b249;color:#fff;font:800 13px system-ui,sans-serif;cursor:pointer;min-height:44px">Install this mod</button>');
     }
@@ -454,7 +488,7 @@
       parts.push('<div id="mwVerifyOut" style="font-size:11px;opacity:.7;margin-top:6px;line-height:1.4"></div>');
     }
 
-    parts.push('<div style="margin-top:12px;padding:9px;border-radius:7px;background:rgba(226,64,31,.14);font-size:10px;line-height:1.45;opacity:.95">' +
+    parts.push('<div class="mwp-notice" style="margin-top:12px;padding:9px;border-radius:7px;background:rgba(226,64,31,.14);font-size:10px;line-height:1.45;opacity:.95">' +
       "Mods are plain .js files that run with the same power as the game: they can read and change your save. " +
       "Nobody vouches for this file. Only install code from people you trust.</div>");
 

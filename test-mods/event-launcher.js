@@ -8,9 +8,10 @@
  * card is built and answered exactly as it would be in normal play.
  *
  * The tool uses the game's own screen and row markup rather than adding a new
- * visual style. It adds one Main Menu row through MOD_SWITCH.menuRow and can be
- * switched off in Custom Mod Sources, which restores openMainMenu, removes the
- * row and drops the public API.
+ * visual style. It adds one Main Menu row through MOD_SWITCH.menuRow, watched
+ * with a MutationObserver so openMainMenu is never replaced. It can be switched
+ * off in Custom Mod Sources, which removes the row, disconnects the watcher and
+ * drops the public API.
  */
 (() => {
   "use strict";
@@ -20,8 +21,7 @@
 
   let timer = null;
   let installed = false;
-  let hooked = false;
-  let origOpenMenu = null;
+  let observer = null;
   let index = [];
   let visible = [];
   let query = "";
@@ -213,28 +213,31 @@
 
   function addRow() {
     if (!window.MOD_SWITCH || typeof MOD_SWITCH.menuRow !== "function") return;
-    if (document.getElementById(ROW_ID)) return;
+    if (document.querySelector(`#modScreens #${ROW_ID}`)) return;
     MOD_SWITCH.menuRow(ROW_ID, 4, "Event Launcher", "Fire any game event on demand", openLauncher);
+  }
+
+  // The Main Menu rebuilds sList every time it opens. Watching that swap is
+  // enough to restore our row without replacing openMainMenu, which other mods
+  // also wrap. A wrapper here could break their rows when this mod switches off.
+  function watchMenu() {
+    if (observer || typeof MutationObserver !== "function") return;
+    observer = new MutationObserver(() => {
+      try {
+        if (typeof sTitle !== "undefined" && sTitle.textContent === "MAIN MENU") addRow();
+      } catch (error) {
+        console.warn(`[${ID}] menu watcher`, error);
+      }
+    });
+    observer.observe(sList, { childList: true });
   }
 
   function install() {
     if (installed) return;
     installed = true;
     rescan();
-    addRow();
-    if (!hooked && typeof openMainMenu === "function") {
-      origOpenMenu = openMainMenu;
-      openMainMenu = function () {
-        const result = origOpenMenu.apply(this, arguments);
-        try {
-          addRow();
-        } catch (error) {
-          console.warn(`[${ID}] menu row`, error);
-        }
-        return result;
-      };
-      hooked = true;
-    }
+    watchMenu();
+    if (typeof sTitle !== "undefined" && sTitle.textContent === "MAIN MENU") addRow();
     window.FL_EVENT_LAUNCH = { open: openLauncher, rescan, fire, list: () => index.slice() };
     console.log(`[${ID}] ${index.length} events indexed`);
   }
@@ -244,10 +247,9 @@
       clearTimeout(timer);
       timer = null;
     }
-    if (hooked && origOpenMenu) {
-      openMainMenu = origOpenMenu;
-      hooked = false;
-      origOpenMenu = null;
+    if (observer) {
+      observer.disconnect();
+      observer = null;
     }
     const row = document.getElementById(ROW_ID);
     if (row) row.remove();
