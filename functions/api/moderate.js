@@ -1,4 +1,4 @@
-﻿/* POST /api/moderate â€” the only thing that can publish.
+/* POST /api/moderate â€” the only thing that can publish.
  *
  *   { action: "approve", id }  copy pending/<id>.js to mods/<id>.js and add
  *                              the index entry, all validated again here
@@ -30,6 +30,9 @@ import {
   entryUrlOk,
 } from "../_shared.js";
 
+/* One entry shape, stored whole. Version is shown in game and on the web.
+ * The changelog is stored too and stripped by /api/mods before it reaches the
+ * game, so only the web routes ever hand it out. */
 function buildEntry(entry, base, hash) {
   return {
     id: entry.id,
@@ -38,7 +41,8 @@ function buildEntry(entry, base, hash) {
     description: cleanText(entry.description, 2000),
     category: CATEGORIES.includes(entry.category) ? entry.category : "other",
     game: GAMES.includes(entry.game) ? entry.game : "nabloolife-classic",
-    version: entry.kind === "update" ? (Number(entry.previousVersion) || 1) + 1 : 1,
+    version: entry.version,
+    changelog: Array.isArray(entry.changelog) ? entry.changelog : [],
     file: base + "/mods/" + entry.id + ".js",
     sha256: hash,
     size: Number(entry.size) || 0,
@@ -51,6 +55,8 @@ function entryIsSafe(e) {
   if (!/^[a-z0-9][a-z0-9-]{1,58}$/.test(e.id)) return false;
   if (!e.name || !e.author || !e.description) return false;
   if (!/^[a-f0-9]{64}$/.test(e.sha256)) return false;
+  if (!/^v\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?$/.test(String(e.version || ""))) return false;
+  if (e.changelog && !Array.isArray(e.changelog)) return false;
   return entryUrlOk(e.file) && (!e.icon || entryUrlOk(e.icon));
 }
 
@@ -91,7 +97,7 @@ export async function onRequestPost(context) {
       built.name = prev.name;
       built.author = prev.author;
       built.game = prev.game;
-      built.version = (Number(prev.version) || 1) + 1;
+      // version/changelog are web-only, not written to game index
     }
     if (!entryIsSafe(built)) return fail(409, "That entry failed validation and will not be published.");
     const fileObj = await S.get(entry.fileKey);
@@ -127,9 +133,9 @@ export async function onRequestPost(context) {
     if (entry.iconKey) await S.delete(entry.iconKey).catch(() => {});
 
     return ok({
-      message: built.name + (entry.kind === "update" ? " v" + built.version + " is published." : " is published."),
+      message: built.name + (entry.kind === "update" ? " v" + entry.version + " is published." : " is published."),
       file: built.file,
-      version: built.version,
+      version: entry.version,
     });
   }
 

@@ -134,7 +134,7 @@
 
   async function reload() {
     try {
-      const [pending, index] = await Promise.all([api("api/pending"), api("api/mods")]);
+      const [pending, index] = await Promise.all([api("api/pending"), api("api/mods-web")]);
       renderPending(Array.isArray(pending.pending) ? pending.pending : []);
       renderPublished(Array.isArray(index.mods) ? index.mods : []);
       setMsg("Loaded. " + (pending.pending || []).length + " waiting, " + (index.mods || []).length + " published.");

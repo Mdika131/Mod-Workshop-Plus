@@ -13,6 +13,32 @@ const CATEGORIES = ["events", "careers", "gameplay", "ui", "graphics", "content"
  * is classic. */
 const GAMES = ["nabloolife-classic", "nabloolife-overhaul"];
 
+/* Version format: semantic (major.minor.patch) or custom string.
+ * Changelog: array of { version, date, changes: string[] } */
+const VERSION_REGEX = /^v?\d+(\.\d+){0,2}(-[a-z0-9.-]+)?$/i;
+
+function parseVersion(v) {
+  const s = String(v || "").replace(/^v/, "");
+  const parts = s.split(".").map(n => parseInt(n.split("-")[0], 10) || 0);
+  while (parts.length < 3) parts.push(0);
+  return parts;
+}
+
+export function compareVersion(a, b) {
+  const aa = parseVersion(a);
+  const bb = parseVersion(b);
+  for (let i = 0; i < 3; i++) {
+    if (aa[i] !== bb[i]) return aa[i] - bb[i];
+  }
+  return 0;
+}
+
+/* "v1.2.3" -> "v1.2.4". Anything unparseable starts at v1.0.0. */
+export function bumpPatch(v) {
+  const [maj, min, pat] = parseVersion(v);
+  return "v" + maj + "." + min + "." + (pat + 1);
+}
+
 const CORS_HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, HEAD, OPTIONS, POST",
@@ -114,6 +140,52 @@ export function validateDraft(fields, env) {
   if (!/^[a-z0-9][a-z0-9-]{1,58}$/.test(id)) errors.push("Name has to produce a usable name for the file, like yearly-tax-event.");
 
   return { ok: errors.length === 0, errors, draft: { id, name, author, description, category, game } };
+}
+
+/* Version and changelog helpers — web only, not sent to the game */
+export function validateVersion(v) {
+  const s = String(v || "").trim();
+  if (!s) return { ok: true, version: "v1.0.0" };
+  // Accept semver (1.0.0, v1.0.0, 1.0.0-beta) or simple numbers (1, 1.2, 1.2.3)
+  if (!VERSION_REGEX.test(s)) {
+    return { ok: false, error: "Version must be like 1.0.0, v1.2, or 2.0.0-beta" };
+  }
+  // Normalize: ensure leading 'v', at least major.minor.patch
+  const normalized = s.startsWith("v") ? s : "v" + s;
+  const parts = normalized.slice(1).split(".");
+  while (parts.length < 3) parts.push("0");
+  return { ok: true, version: "v" + parts.slice(0, 3).join(".") };
+}
+
+export function validateChangelog(cl) {
+  if (!cl || !Array.isArray(cl)) return { ok: true, changelog: [] };
+  const out = [];
+  for (const entry of cl) {
+    if (!entry || typeof entry !== "object") continue;
+    const v = String(entry.version || "").trim();
+    const changes = Array.isArray(entry.changes) ? entry.changes.filter(c => typeof c === "string" && c.trim()) : [];
+    const date = String(entry.date || "").trim();
+    if (!v || !changes.length) continue;
+    const vCheck = validateVersion(v);
+    if (!vCheck.ok) continue;
+    out.push({
+      version: vCheck.version,
+      changes: changes.slice(0, 20),
+      date: date || new Date().toISOString().slice(0, 10)
+    });
+  }
+  // Sort newest first
+  out.sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
+  return { ok: true, changelog: out };
+}
+
+export function mergeChangelog(existing, incoming) {
+  const map = new Map();
+  for (const e of (existing || [])) map.set(e.version, e);
+  for (const e of (incoming || [])) map.set(e.version, e);
+  const out = Array.from(map.values());
+  out.sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
+  return out;
 }
 
 /* Heuristics only. They exist to help the human who reviews an upload, never

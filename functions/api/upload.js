@@ -15,6 +15,11 @@ import {
   limits,
   iconLimits,
   validateDraft,
+  validateVersion,
+  validateChangelog,
+  mergeChangelog,
+  compareVersion,
+  bumpPatch,
   readTextLimited,
   readImageLimited,
   scanCode,
@@ -97,6 +102,13 @@ export async function onRequestPost(context) {
   const description = cleanText(form.get("description"), 2000);
   const category = cleanText(form.get("category"), 24).toLowerCase();
 
+  const versionInput = cleanText(form.get("version"), 32);
+  const changelogInput = form.get("changelog");
+  let changelog = [];
+  if (changelogInput) {
+    try { changelog = JSON.parse(changelogInput); } catch {}
+  }
+
   const check = validateDraft({ name, author, description, category, game }, env);
   if (!check.ok) return fail(400, check.errors.join(" "));
   const id = check.draft.id;
@@ -130,8 +142,27 @@ export async function onRequestPost(context) {
     await S.put(iconKey, iconInfo.bytes);
   }
 
-  /* the plaintext token exists in this response and nowhere else; the stored
-   * digest only becomes an owner record when a moderator approves the mod */
+  /* Version handling:
+   * - New mod: use the version the creator entered, default v1.0.0
+   * - Update: bump the patch of the published version, or take the creator's
+   *   version when it is a valid one that is not older */
+  let version = "v1.0.0";
+  if (isUpdate) {
+    const previous = target.version || "v1.0.0";
+    const proposed = bumpPatch(previous);
+    const entered = validateVersion(versionInput);
+    version = entered.ok && compareVersion(entered.version, previous) > 0 ? entered.version : proposed;
+    // Merge changelogs: the creator's entries win over the stored ones
+    const existingCl = Array.isArray(target.changelog) ? target.changelog : [];
+    const newClCheck = validateChangelog(changelog);
+    changelog = newClCheck.ok ? mergeChangelog(existingCl, newClCheck.changelog) : existingCl;
+  } else {
+    const entered = validateVersion(versionInput);
+    version = entered.ok ? entered.version : "v1.0.0";
+    const clCheck = validateChangelog(changelog);
+    changelog = clCheck.ok ? clCheck.changelog : [];
+  }
+
   const token = isUpdate ? null : newToken();
   const tokenHash = token ? await sha256Hex(new TextEncoder().encode(token)) : null;
 
@@ -142,9 +173,11 @@ export async function onRequestPost(context) {
     description: check.draft.description,
     category: check.draft.category,
     game: check.draft.game,
+    version,
+    changelog,
     kind: isUpdate ? "update" : "new",
     ...(isUpdate ? {
-      previousVersion: Number(target.version) || 1,
+      previousVersion: target.version || "1.0.0",
       previousSha: target.sha256 || "",
     } : { tokenHash }),
     fileKey,
@@ -161,7 +194,7 @@ export async function onRequestPost(context) {
   return ok({
     id,
     kind: entry.kind,
-    version: entry.kind === "update" ? entry.previousVersion + 1 : 1,
+    version: entry.version,
     message: isUpdate
       ? "Update received. It goes live for players only after a moderator approves it."
       : "Uploaded. It is waiting for review and is not public yet.",

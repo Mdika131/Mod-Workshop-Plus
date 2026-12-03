@@ -42,6 +42,11 @@
     } else {
       if ($("f-name").value.trim().length < 2) out.push("Give the mod a name.");
       if ($("f-author").value.trim().length < 1) out.push("Say who made it.");
+      // validate version format if provided
+      const version = $("f-version").value.trim();
+      if (version && !/^v?\d+(\.\d+){0,2}(-[a-z0-9.-]+)?$/i.test(version)) {
+        out.push("Version must be like 1.0.0, v1.2, or 2.0.0-beta");
+      }
     }
     return out;
   }
@@ -59,6 +64,8 @@
         mod: $("found-mod").dataset.mod || "checked below",
         description: $("f-desc").value.trim(),
         category: $("f-cat").value,
+        version: "auto-increment on approval",
+        changelog: (() => { try { return JSON.parse($("f-changelog").value || "[]"); } catch { return []; } })(),
       }
       : {
         id: slug($("f-name").value),
@@ -67,6 +74,8 @@
         description: $("f-desc").value.trim(),
         category: $("f-cat").value,
         game: $("f-game").value,
+        version: $("f-version").value.trim() || "1.0.0",
+        changelog: (() => { try { return JSON.parse($("f-changelog").value || "[]"); } catch { return []; } })(),
         file: "/mods/" + slug($("f-name").value) + ".js",
         size: picked.size,
         updated: new Date().toISOString().slice(0, 10),
@@ -204,6 +213,9 @@
       body.set("name", $("f-name").value.trim());
       body.set("author", $("f-author").value.trim());
       body.set("game", $("f-game").value);
+      body.set("version", $("f-version").value.trim() || "1.0.0");
+      const changelogVal = $("f-changelog").value.trim();
+      body.set("changelog", changelogVal || "[]");
     }
 
     $("send").disabled = true;

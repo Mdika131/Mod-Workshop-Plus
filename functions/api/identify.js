@@ -23,12 +23,13 @@ export async function onRequestPost(context) {
   for (const id of Object.keys(owners.owners)) {
     if (!(await verifyToken(token, owners.owners[id].tokenHash))) continue;
     const mod = index.mods.find((m) => m.id === id);
+    const version = mod && mod.version ? String(mod.version) : "v1.0.0";
     return ok({
       id,
       name: mod ? mod.name : id,
-      version: mod ? Number(mod.version) || 1 : 1,
+      version,
       game: mod ? mod.game : "",
-      message: "Token belongs to " + (mod ? mod.name : id) + " v" + (mod ? Number(mod.version) || 1 : 1) + ".",
+      message: "Token belongs to " + (mod ? mod.name : id) + " " + version + ".",
     });
   }
   return fail(404, "No mod matches that token. Check the token you saved when you uploaded the mod.");

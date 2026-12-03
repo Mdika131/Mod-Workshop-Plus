@@ -1,8 +1,9 @@
-/* Browse page. Reads /api/mods, the same index the in-game panel reads. */
+/* Browse page. Reads /api/mods-web for full data with version/changelog.
+ * The in-game panel reads /api/mods which only has game-required fields. */
 (() => {
   "use strict";
 
-  const INDEX_URL = "api/mods";
+  const INDEX_URL = "api/mods-web";
   const $ = (id) => document.getElementById(id);
   const PLACEHOLDER = "assets/placeholder.svg";
   const FALLBACK_ICON =

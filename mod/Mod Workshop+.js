@@ -48,7 +48,7 @@
     const list = tracked().filter((x) => x && x.id !== m.id && x.name !== m.name);
     list.push({
       id: m.id, name: m.name, file: m.file,
-      version: Number(m.version) || 1, sha256: m.sha256 || "", updated: m.updated || "",
+      version: m.version || "v1.0.0", sha256: m.sha256 || "", updated: m.updated || "",
       ...(extra || {}),
     });
     saveTracked(list);
@@ -57,9 +57,14 @@
     try { if (typeof notice === "function") return notice(title, body, null, true); } catch {}
     console.log("[mw-fab]", title, "-", body);
   };
-  const newer = (fresh, rec) =>
-    (Number(fresh.version) || 1) > (Number(rec.version) || 1) ||
-    (!!fresh.sha256 && !!rec.sha256 && fresh.sha256 !== rec.sha256);
+  /* v1.0.0 style strings, so compare semver then fall back to the hash */
+  const semver = (v) => String(v || "").replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const newer = (fresh, rec) => {
+    const a = semver(fresh.version);
+    const b = semver(rec.version);
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+    return !!fresh.sha256 && !!rec.sha256 && fresh.sha256 !== rec.sha256;
+  };
 
   async function checkUpdates(index, apply) {
     applyFn = apply;
@@ -475,6 +480,7 @@
     parts.push('<div style="font-size:12px;line-height:1.5">' + esc(m.description || "No description.") + '</div>');
     parts.push('<div style="font-size:11px;opacity:.5;text-transform:uppercase;margin:10px 0 4px">Details</div>');
     parts.push('<div style="font-size:12px;line-height:1.6">Category: ' + esc(m.category || "other") +
+      '<br>Version: ' + esc(m.version || "v1.0.0") +
       (m.updated ? '<br>Updated: ' + esc(m.updated) : '') +
       (m.size ? '<br>Size: ' + esc(m.size >= 1048576 ? (m.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(m.size / 1024)) + " KB") : '') +
       '</div>');
