@@ -50,11 +50,11 @@
     } else {
       if ($("f-name").value.trim().length < 2) out.push("Give the mod a name.");
       if ($("f-author").value.trim().length < 1) out.push("Say who made it.");
-      // validate version format if provided
-      const version = $("f-version").value.trim();
-      if (version && !/^v?\d+(\.\d+){0,2}(-[a-z0-9.-]+)?$/i.test(version)) {
-        out.push("Version must be like 1.0.0, v1.2, or 2.0.0-beta");
-      }
+    }
+    // version is optional on both: an update bumps it automatically
+    const version = $("f-version").value.trim();
+    if (version && !/^v?\d+(\.\d+){0,2}(-[a-z0-9.-]+)?$/i.test(version)) {
+      out.push("Version must be like 1.0.0, v1.2, or 2.0.0-beta");
     }
     return out;
   }
@@ -72,7 +72,7 @@
         mod: $("found-mod").dataset.mod || "checked below",
         description: $("f-desc").value.trim(),
         category: $("f-cat").value,
-        version: "auto-increment on approval",
+        version: $("f-version").value.trim() || "bumped automatically",
         changes: changelogLines(),
       }
       : {
@@ -215,15 +215,16 @@
     body.set("category", $("f-cat").value);
     body.set("file", picked, picked.name);
     if (pickedIcon) body.set("icon", pickedIcon, pickedIcon.name);
+    // version and changelog are set on new mods and on updates: an update leaves
+    // the version blank to bump it, or types one to jump
+    body.set("version", $("f-version").value.trim());
+    body.set("changelog", $("f-changelog").value.trim());
     if (isUpdate()) {
       body.set("updateToken", $("f-token").value.trim());
     } else {
       body.set("name", $("f-name").value.trim());
       body.set("author", $("f-author").value.trim());
       body.set("game", $("f-game").value);
-      body.set("version", $("f-version").value.trim() || "1.0.0");
-      const changelogVal = $("f-changelog").value.trim();
-      body.set("changelog", changelogVal);
     }
 
     $("send").disabled = true;

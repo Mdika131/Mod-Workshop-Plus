@@ -82,22 +82,22 @@
       <span class="field-label">The two games use different mod APIs, so a mod only works on the one it was written for.</span>
     </label>
     <label class="field">
-      <span class="field-label">Version (e.g. 1.0.0, v1.2.3-beta)</span>
-      <input id="f-version" type="text" placeholder="1.0.0" autocomplete="off">
-      <span class="field-label">Leave blank for v1.0.0. Must follow semver like 1.2.3 or v1.2.3-beta.</span>
-    </label>
-    <label class="field">
-      <span class="field-label">What's new in this version?</span>
-      <textarea id="f-changelog" placeholder="One change per line, for example:&#10;- Added a tax event every five years&#10;- Fixed the interest rate" autocomplete="off"></textarea>
-      <span class="field-label">Plain text, one change per line. Saved under the version above and shown on the website only. On an update these lines are added to the mod's history.</span>
-    </label>
-    <label class="field">
       <span class="field-label">Icon (optional, .png .jpg .webp .gif)</span>
       <input id="f-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif" autocomplete="off">
     </label>
 
     </div>
 
+    <label class="field">
+      <span class="field-label">Version (e.g. 1.0.0, v1.2.3-beta)</span>
+      <input id="f-version" type="text" placeholder="leave blank to bump automatically" autocomplete="off">
+      <span class="field-label">New mod: leave blank for v1.0.0. Update: leave blank and the last number goes up by one, or type the version to jump further. Shown in game and on the web.</span>
+    </label>
+    <label class="field">
+      <span class="field-label">What's new in this version?</span>
+      <textarea id="f-changelog" placeholder="One change per line, for example:&#10;- Added a tax event every five years&#10;- Fixed the interest rate" autocomplete="off"></textarea>
+      <span class="field-label">Plain text, one change per line. Saved under the version above and shown on the website only, never in the game. On an update these lines are added to the mod's history.</span>
+    </label>
     <label class="field">
       <span class="field-label">Description (or what changed in this version)</span>
       <textarea id="f-desc" placeholder="What the mod does, in one or two sentences."></textarea>

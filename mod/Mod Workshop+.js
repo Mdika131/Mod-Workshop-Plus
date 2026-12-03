@@ -287,6 +287,12 @@
     }, { type: "button", textContent: "\u00D7" });
     closeBtn.setAttribute("aria-label", "Close");
     closeBtn.onclick = () => togglePanel(false);
+    // which build of the workshop this is, so a player can tell what they run
+    const verEl = el("span", {
+      fontSize: "9px", color: "rgba(255,255,255,.55)", fontWeight: "600",
+      alignSelf: "flex-start", paddingTop: "3px",
+    }, { textContent: "v" + VERSION, id: "mwVer" });
+    header.appendChild(verEl);
     header.appendChild(panelTitle);
     header.appendChild(closeBtn);
 
