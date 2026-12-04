@@ -322,7 +322,7 @@ export function store(env) {
 
 /* meta.workshopVersion is what the in-game panels compare against, so they
  * can tell the player a newer workshop is available the next time they load. */
-export const WORKSHOP_VERSION = 4;
+export const WORKSHOP_VERSION = 5;
 
 export async function readIndex(env) {
   const obj = await store(env).get("index.json");

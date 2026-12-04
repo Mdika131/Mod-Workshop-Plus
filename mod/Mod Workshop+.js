@@ -29,7 +29,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 4;
+  const VERSION = 5;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -387,6 +387,7 @@
 
     parts.push('<input id="mwSearch" placeholder="Search mods" spellcheck="false" autocomplete="off" value="' + esc(S.query) + '"' +
       ' style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid rgba(255,255,255,.15);border-radius:7px;font:inherit;font-size:13px;background:#2a2a2e;color:#fff;margin-bottom:6px">');
+    parts.push('<div style="padding:8px 9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.12);font-size:10px;line-height:1.45;opacity:.9">Mods for both games are listed here. A mod tagged for the other game may not work on this one, and nothing here checks it for you. Install at your own risk.</div>');
     if (S.workshopUpdate) {
       parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.18);font-size:11px;line-height:1.45">A newer Mod Workshop+ is available. Reload the game to apply it.</div>');
     }
@@ -435,7 +436,7 @@
             '<img src="' + esc(iconSrc(m)) + '" alt="" style="width:26px;height:26px;object-fit:contain;flex-shrink:0" onerror="this.onerror=null;this.src=\'' + FALLBACK_ICON + '\'">' +
             '<div style="flex:1;min-width:0">' +
             '<div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.name) + '</div>' +
-            '<div style="font-size:11px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.author || "Unknown") + ' · ' + esc(m.category || "other") + (on ? ' · Installed' : '') + '</div>' +
+            '<div style="font-size:11px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.author || "Unknown") + ' · ' + esc(m.game === "nabloolife-overhaul" ? "Overhaul" : "Classic") + ' · ' + esc(m.category || "other") + (on ? ' · Installed' : '') + '</div>' +
             '</div></button>');
         });
       }
