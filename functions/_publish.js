@@ -16,6 +16,8 @@ import {
   putValueChunks,
   getValueChunks,
   deleteValueChunks,
+  copyValueChunks,
+  recordDiag,
   asBytes,
   sha256Hex,
   validateVersion,
@@ -77,15 +79,37 @@ export async function publishPending(env, id, base, opts = {}) {
     if (!entry.iconKey && previous.icon) built.icon = previous.icon;
   }
 
-  const fileObj = await S.get(entry.fileKey + ".meta")
-    ? await getValueChunks(S, entry.fileKey)
-    : await S.get(entry.fileKey);
-  const bytes = asBytes(fileObj);
-  if (!bytes) return { status: 409, error: "The uploaded file is missing from storage. Reject this one." };
-  if (!/^[a-f0-9]{64}$/.test(String(built.sha256 || ""))) built.sha256 = await sha256Hex(bytes);
-  if (!entryIsSafe(built)) return { status: 409, error: "That entry failed validation and will not be published." };
+  const fileHasChunks = !!(await S.get(entry.fileKey + ".meta"));
+  const needHash = !/^[a-f0-9]{64}$/.test(String(built.sha256 || ""));
+  let bytes = null;
+  if (!fileHasChunks || needHash) {
+    const fileObj = fileHasChunks ? await getValueChunks(S, entry.fileKey) : await S.get(entry.fileKey);
+    bytes = asBytes(fileObj);
+    if (!bytes) {
+      await recordDiag(env, "publish", { id, stage: "error", message: "file missing" });
+      return { status: 409, error: "The uploaded file is missing from storage. Reject this one." };
+    }
+    if (needHash) built.sha256 = await sha256Hex(bytes);
+  }
+  if (!entryIsSafe(built)) {
+    await recordDiag(env, "publish", { id, stage: "invalid", size: Number(entry.size) || 0 });
+    return { status: 409, error: "That entry failed validation and will not be published." };
+  }
 
-  await putValueChunks(S, "mods/" + entry.id + ".js", bytes);
+  await recordDiag(env, "publish", { id, stage: "copying", size: Number(entry.size) || 0, chunked: fileHasChunks });
+  try {
+    if (fileHasChunks) {
+      // copy part by part: never assemble a 40 MB file just to write it again
+      const copied = await copyValueChunks(S, entry.fileKey, "mods/" + entry.id + ".js");
+      if (!copied) throw new Error("the pending file has no parts");
+    } else {
+      await putValueChunks(S, "mods/" + entry.id + ".js", bytes);
+    }
+  } catch (e) {
+    await recordDiag(env, "publish", { id, stage: "error", message: String((e && e.message) || e).slice(0, 200) });
+    return { status: 500, error: "Publishing failed while copying the file. Try again; if it keeps failing, reject and re-upload." };
+  }
+  await recordDiag(env, "publish", { id, stage: "copied", size: Number(entry.size) || 0 });
   if (entry.iconKey) {
     const iconObj = await S.get(entry.iconKey);
     if (iconObj) {
@@ -119,6 +143,7 @@ export async function publishPending(env, id, base, opts = {}) {
 
   await deleteValueChunks(S, entry.fileKey);
   if (entry.iconKey) await S.delete(entry.iconKey).catch(() => {});
+  await recordDiag(env, "publish", { id, stage: "done", size: Number(entry.size) || 0 });
 
   return { entry: built, kind: entry.kind };
 }

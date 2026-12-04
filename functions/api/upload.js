@@ -41,6 +41,7 @@ import {
   FILE_RE,
   ICON_RE,
   CATEGORIES,
+  recordDiag,
 } from "../_shared.js";
 import { reviewUpload } from "../_ai.js";
 import { publishPending } from "../_publish.js";
@@ -133,9 +134,28 @@ export async function onRequestPost(context) {
   const id = check.draft.id;
 
   const authorized = cleanText(form.get("authorized"), 10) === "true";
+
+  /* Stage trail. A request killed for CPU or memory never reaches a catch
+   * block, so the last record written is the only clue. Read it at
+   * /api/diagnostics. */
+  const rid = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())).slice(0, 8);
+  const started = Date.now();
+  const KEEP = new Set(["parsed", "stored", "checked", "done", "error", "rejected"]);
+  const mark = async (stage, extra) => {
+    const rec = { rid, stage, ms: Date.now() - started, id, ...(extra || {}) };
+    // console goes to the Pages Functions log; KV survives a killed request
+    console.log("[upload]", JSON.stringify(rec));
+    if (KEEP.has(stage)) await recordDiag(env, "upload", rec);
+  };
+  await mark("parsed", { fileBytes: Number(file.size) || 0, authorized, update: isUpdate });
+
   const code = await readTextLimited(file, limits(env, authorized));
-  if (code.error) return fail(400, code.error);
+  if (code.error) {
+    await mark("rejected", { message: String(code.error).slice(0, 160) });
+    return fail(400, code.error);
+  }
   if (code.bytes < 8) return fail(400, "That .js file is empty.");
+  await mark("read", { bytes: code.bytes });
 
   let iconInfo = null;
   if (icon && typeof icon === "object" && "arrayBuffer" in icon && icon.size) {
@@ -150,11 +170,22 @@ export async function onRequestPost(context) {
     return fail(409, 'A mod called "' + id + '" is already waiting for review. Pick a different name.');
   }
 
-  const codeBytes = new TextEncoder().encode(code.text);
-  const hash = await sha256Hex(codeBytes);
+  let codeBytes = code.raw;
+  let hash;
+  try {
+    hash = await sha256Hex(codeBytes);
+    await mark("hashed", { bytes: code.bytes });
+    const S = store(env);
+    const fileKey = "pending/" + id + ".js";
+    await putValueChunks(S, fileKey, codeBytes);
+    await mark("stored", { bytes: code.bytes });
+  } catch (e) {
+    await mark("error", { stage: "store", message: String((e && e.message) || e).slice(0, 200) });
+    return fail(500, "The file could not be stored. Reference " + rid + ".");
+  }
+  codeBytes = null;
   const S = store(env);
   const fileKey = "pending/" + id + ".js";
-  await putValueChunks(S, fileKey, codeBytes);
 
   let iconKey = null;
   if (iconInfo) {
@@ -188,6 +219,16 @@ export async function onRequestPost(context) {
   const token = isUpdate ? null : newToken();
   const tokenHash = token ? await sha256Hex(new TextEncoder().encode(token)) : null;
 
+  /* Scanning or asking the model about 40 MB costs more CPU and memory than
+   * the free runtime allows, so large files get a sampled signal list and are
+   * always left for a human. */
+  const AI_MAX_BYTES = 2 * 1024 * 1024;
+  const SCAN_SAMPLE = 200 * 1024;
+  const tooBigForAi = code.bytes > AI_MAX_BYTES;
+  const scanText = tooBigForAi
+    ? code.text.slice(0, SCAN_SAMPLE) + "\n" + code.text.slice(-SCAN_SAMPLE)
+    : code.text;
+
   const entry = {
     id,
     name: check.draft.name,
@@ -206,19 +247,33 @@ export async function onRequestPost(context) {
     iconKey,
     sha256: hash,
     size: code.bytes,
-    signals: scanCode(code.text),
+    signals: scanCode(scanText),
     uploadedAt: new Date().toISOString(),
   };
   const base = baseUrl(request, env);
   pending.pending.push(entry);
   await writePending(env, pending.pending);
+  await mark("queued", { bytes: code.bytes });
 
   /* Automatic first pass. A clearly safe upload is published here, so a
    * creator is not stuck waiting for a moderator who is offline. Anything
    * risky or unclear stays in the queue with a written report. */
   let published = false;
   try {
-    entry.ai = await reviewUpload(env, { entry, code: code.text, signals: entry.signals });
+    if (tooBigForAi) {
+      entry.ai = {
+        verdict: "skipped",
+        reasons: ["This file is too large for the automatic check, so a moderator reviews it."],
+        confidence: 0,
+        checkedAt: new Date().toISOString(),
+        signals: entry.signals,
+        hard: [],
+        decision: "hold",
+      };
+    } else {
+      entry.ai = await reviewUpload(env, { entry, code: scanText, signals: entry.signals });
+    }
+    await mark("checked", { decision: entry.ai.decision, verdict: entry.ai.verdict });
     if (entry.ai.decision === "publish") {
       const result = await publishPending(env, id, base, { auto: true });
       if (!result.error) {
@@ -233,8 +288,12 @@ export async function onRequestPost(context) {
       verdict: "error", reasons: ["The automatic check failed: " + String((e && e.message) || e).slice(0, 160)],
       confidence: 0, checkedAt: new Date().toISOString(), decision: "hold",
     };
+    await mark("error", { stage: "ai", message: String((e && e.message) || e).slice(0, 200) });
   }
   if (!published) await writePending(env, pending.pending);
+  await mark("done", { published, bytes: code.bytes });
+  // release the decoded text before building the response
+  code.text = "";
 
   return ok({
     id,

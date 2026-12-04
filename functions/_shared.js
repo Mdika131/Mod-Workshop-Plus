@@ -110,7 +110,8 @@ export async function putValueChunks(kv, key, value) {
   const total = bytes.byteLength;
   const count = Math.max(1, Math.ceil(total / CHUNK_BYTES));
   for (let i = 0; i < count; i++) {
-    const part = bytes.slice(i * CHUNK_BYTES, Math.min(total, (i + 1) * CHUNK_BYTES));
+    // a view, not a copy: a 20 MB slice per part adds up fast
+    const part = bytes.subarray(i * CHUNK_BYTES, Math.min(total, (i + 1) * CHUNK_BYTES));
     await kv.put(key + ".part." + i, part);
   }
   await kv.put(key + ".meta", JSON.stringify({ chunks: count, size: total }));
@@ -162,6 +163,42 @@ export async function deleteValueChunks(kv, key) {
     for (let i = 0; i < meta.chunks; i++) await kv.delete(key + ".part." + i).catch(() => {});
   } catch {}
   await kv.delete(key + ".meta").catch(() => {});
+}
+
+/* Move a value to another key without ever holding the whole file. Publishing
+ * a 40 MB mod used to assemble all of it and write it again, which is more
+ * than the free runtime allows; parts are copied one at a time instead. */
+export async function copyValueChunks(kv, fromKey, toKey) {
+  const metaObj = await kv.get(fromKey + ".meta");
+  if (!metaObj) return false;
+  const metaRaw = typeof metaObj === "string" ? metaObj : await metaObj.text();
+  const meta = JSON.parse(metaRaw);
+  for (let i = 0; i < meta.chunks; i++) {
+    const part = await readRaw(kv, fromKey + ".part." + i);
+    if (!part) throw new Error("A chunk of " + fromKey + " is missing.");
+    await kv.put(toKey + ".part." + i, part);
+  }
+  await kv.put(toKey + ".meta", JSON.stringify(meta));
+  return true;
+}
+
+/* Last stage reached by a request, kept in KV so it survives the isolate
+ * being killed for CPU or memory. Read by /api/diagnostics. */
+export async function recordDiag(env, area, data) {
+  try {
+    const body = JSON.stringify({ ...data, at: new Date().toISOString() });
+    await store(env).put("diag/" + area + ".json", body);
+  } catch {}
+}
+
+export async function readDiag(env, area) {
+  try {
+    const obj = await store(env).get("diag/" + area + ".json");
+    if (!obj) return null;
+    return JSON.parse(await obj.text());
+  } catch {
+    return null;
+  }
 }
 
 export function limits(env, authorized = false) {
@@ -338,7 +375,7 @@ export async function readTextLimited(file, maxBytes) {
   if (sample.length && ctrl / sample.length > 0.05) {
     return { error: "That file looks like a binary, not JavaScript." };
   }
-  return { text, bytes: buf.byteLength };
+  return { text, bytes: buf.byteLength, raw: new Uint8Array(buf) };
 }
 
 export async function readImageLimited(file, maxBytes) {
