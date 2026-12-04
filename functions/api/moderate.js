@@ -100,7 +100,8 @@ export async function onRequestPost(context) {
       // a mod removed while its update waited cannot be resurrected by approval
       const prev = index.mods.find((m) => m.id === entry.id);
       if (!prev) return fail(409, "That mod was removed while this update was waiting. Reject it.");
-      built.name = prev.name;
+      // The id is fixed, but the creator may have changed the display name.
+      // Keep that; only author and game stay locked to the published entry.
       built.author = prev.author;
       built.game = prev.game;
       // version/changelog are web-only, not written to game index
@@ -145,7 +146,7 @@ export async function onRequestPost(context) {
     if (entry.iconKey) await S.delete(entry.iconKey).catch(() => {});
 
     return ok({
-      message: built.name + (entry.kind === "update" ? " v" + entry.version + " is published." : " is published."),
+      message: built.name + (entry.kind === "update" ? " " + built.version + " is published." : " is published."),
       file: built.file,
       version: entry.version,
     });

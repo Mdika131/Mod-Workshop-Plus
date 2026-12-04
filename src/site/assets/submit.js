@@ -51,6 +51,8 @@
     }
     if (isUpdate()) {
       if (!$("f-token").value.trim()) out.push("Enter your update token.");
+      const rename = $("f-update-name").value.trim();
+      if (rename && rename.length < 2) out.push("The display name must be at least 2 characters.");
     } else {
       if ($("f-name").value.trim().length < 2) out.push("Give the mod a name.");
       if ($("f-author").value.trim().length < 1) out.push("Say who made it.");
@@ -70,6 +72,7 @@
       ? {
         updateToken: "•••• saved token ••••",
         mod: $("found-mod").dataset.mod || "checked below",
+        name: $("f-update-name").value.trim() || $("found-mod").dataset.mod || "unchanged",
         description: $("f-desc").value.trim() || "kept from the published mod",
         category: $("f-cat").value,
         version: $("f-version").value.trim() || "bumped automatically",
@@ -143,6 +146,8 @@
       if (!res.ok) throw new Error(data.error || "Could not check that token.");
       $("found-mod").textContent = data.message || data.name || "Token accepted.";
       $("found-mod").dataset.mod = data.name || "";
+      $("f-update-name").placeholder = data.name
+        ? "Leave blank to keep " + data.name : "Leave blank to keep the current name";
       setMsg("");
       preview();
     } catch (e) {
@@ -190,7 +195,7 @@
     }
   });
 
-  ["f-name", "f-author", "f-desc", "f-cat", "f-game", "f-token"].forEach((id) => {
+  ["f-name", "f-author", "f-desc", "f-cat", "f-game", "f-token", "f-update-name"].forEach((id) => {
     const el = $(id);
     if (el) el.addEventListener("input", preview);
     if (el && el.tagName === "SELECT") el.addEventListener("change", preview);
@@ -224,6 +229,7 @@
     body.set("changelog", $("f-changelog").value.trim());
     if (isUpdate()) {
       body.set("updateToken", $("f-token").value.trim());
+      body.set("displayName", $("f-update-name").value.trim());
     } else {
       body.set("name", $("f-name").value.trim());
       body.set("author", $("f-author").value.trim());

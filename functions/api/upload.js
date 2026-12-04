@@ -96,9 +96,11 @@ export async function onRequestPost(context) {
     return fail(400, "Pick a .js file from your device first.");
   }
 
-  /* An update keeps the published name, author and game. Only the code,
-   * description and category can change, so a token cannot rename a mod. */
-  const name = isUpdate ? cleanText(target.name, 80) : cleanText(form.get("name"), 80);
+  /* An update keeps the published author and game. The creator may supply a
+   * new display name, but the id minted on first upload is always kept: that
+   * is the file name, so changing it would break every installed copy. */
+  const requestedName = isUpdate ? cleanText(form.get("displayName"), 80) : "";
+  const name = isUpdate ? (requestedName || cleanText(target.name, 80)) : cleanText(form.get("name"), 80);
   const author = isUpdate ? cleanText(target.author, 60) : cleanText(form.get("author"), 60);
   const game = isUpdate ? cleanText(target.game, 40) : cleanText(form.get("game"), 40).toLowerCase();
   /* An update with no description typed keeps the published one, so the store
@@ -113,7 +115,8 @@ export async function onRequestPost(context) {
   // belongs to is only known below, so the entry is composed after that.
   const changelogText = form.get("changelog");
 
-  const check = validateDraft({ name, author, description, category, game }, env);
+  const check = validateDraft({ name, author, description, category, game }, env,
+    isUpdate ? { keepId: updateId } : {});
   if (!check.ok) return fail(400, check.errors.join(" "));
   const id = check.draft.id;
 

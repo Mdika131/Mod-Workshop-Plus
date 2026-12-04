@@ -184,7 +184,10 @@ const ICON_RE = /^[a-z0-9][a-z0-9-]{0,58}\.(png|jpe?g|webp|gif)$/i;
  * where it can be checked: before it is written. The readers (the site and
  * the in-game panel) still re-check what they render, but the index must
  * never hold an entry that could execute by itself. */
-export function validateDraft(fields, env) {
+/* keepId is used by updates: the display name may change but the id is fixed
+ * to the one minted on the first upload, so file URLs never break. */
+export function validateDraft(fields, env, opts = {}) {
+  const keepId = opts.keepId || "";
   const errors = [];
   const name = cleanText(fields.name, 80);
   const author = cleanText(fields.author, 60);
@@ -198,8 +201,8 @@ export function validateDraft(fields, env) {
   if (!CATEGORIES.includes(category)) errors.push("Pick a category from the list.");
   if (!GAMES.includes(game)) errors.push("Pick which game the mod is for.");
 
-  const id = slugify(name);
-  if (!/^[a-z0-9][a-z0-9-]{1,58}$/.test(id)) errors.push("Name has to produce a usable name for the file, like yearly-tax-event.");
+  const id = keepId || slugify(name);
+  if (!keepId && !/^[a-z0-9][a-z0-9-]{1,58}$/.test(id)) errors.push("Name has to produce a usable name for the file, like yearly-tax-event.");
 
   return { ok: errors.length === 0, errors, draft: { id, name, author, description, category, game } };
 }
@@ -388,7 +391,7 @@ export function store(env) {
 
 /* meta.workshopVersion is what the in-game panels compare against, so they
  * can tell the player a newer workshop is available the next time they load. */
-export const WORKSHOP_VERSION = 8;
+export const WORKSHOP_VERSION = 9;
 
 export async function readIndex(env) {
   const obj = await store(env).get("index.json");

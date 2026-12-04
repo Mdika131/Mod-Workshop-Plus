@@ -41,7 +41,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 8;
+  const VERSION = 9;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -187,8 +187,24 @@
   const addPayload = (text) =>
     window.MW_STORE ? text : b64(new TextEncoder().encode(text));
   const gameList = () => (api() && api().list ? api().list() : []);
-  // the workshop installs under the mod's own name, so that is the match key
-  const installedFor = (m) => gameList().find((x) => x && x.name === m.name);
+  /* A creator may change only the display name, so names are no longer a safe
+   * match key. The workshop id and the stored source id are stable. */
+  const installedFor = (m) => {
+    const list = gameList();
+    if (!list.length) return null;
+    const rec = tracked().find((x) => x && x.id === m.id);
+    if (rec) {
+      if (rec.srcId) {
+        const byId = list.find((x) => x && x.id === rec.srcId);
+        if (byId) return byId;
+      }
+      if (rec.name) {
+        const byName = list.find((x) => x && x.name === rec.name);
+        if (byName) return byName;
+      }
+    }
+    return list.find((x) => x && x.name === m.name) || null;
+  };
   const isInstalled = (m) => !!installedFor(m);
   const loaderMissing = () => !!document.getElementById("mwFab") && !api();
 
