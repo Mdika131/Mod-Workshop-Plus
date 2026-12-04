@@ -85,15 +85,17 @@ export const entryUrlOk = (url) => !!safeUrl(url);
 /* ------------------------------------------------------------------ limits */
 
 export function limits(env, authorized = false) {
-  const defaultMax = authorized ? 100 * 1024 * 1024 : 1024 * 1024;
+  // Authorized uploads must not be capped by MAX_UPLOAD_BYTES, which is bound
+  // to 1 MB for everyone in the Pages project.
+  if (authorized) return 100 * 1024 * 1024;
   const n = Number(env.MAX_UPLOAD_BYTES);
-  return Number.isFinite(n) && n > 0 ? n : defaultMax;
+  return Number.isFinite(n) && n > 0 ? n : 1024 * 1024;
 }
 
 export function iconLimits(env, authorized = false) {
-  const defaultMax = authorized ? 5 * 1024 * 1024 : 512 * 1024;
+  if (authorized) return 5 * 1024 * 1024;
   const n = Number(env.ICON_MAX_BYTES);
-  return Number.isFinite(n) && n > 0 ? n : defaultMax;
+  return Number.isFinite(n) && n > 0 ? n : 512 * 1024;
 }
 
 /* --------------------------------------------------------------- validation */

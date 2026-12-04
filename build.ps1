@@ -46,6 +46,12 @@ $headers = @"
   Content-Disposition: attachment; filename="mod-workshop-overhaul.js"
   X-Content-Type-Options: nosniff
   Cache-Control: public, max-age=0, must-revalidate
+/submit-authorized
+  Cache-Control: no-store
+/submit-authorized.html
+  Cache-Control: no-store
+/assets/submit-authorized.js
+  Cache-Control: no-store
 "@
 [System.IO.File]::WriteAllText((Join-Path $dist "_headers"), $headers)
 
