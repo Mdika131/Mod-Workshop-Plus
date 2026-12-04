@@ -191,7 +191,13 @@
   }
 
   function render() {
-    const id = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+    // a malformed hash (for example "#%") must not stop the list from drawing
+    let id = "";
+    try {
+      id = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+    } catch {
+      id = "";
+    }
     const mod = state.mods.find((m) => m.id === id);
     if (mod) return renderDetail(mod);
     $("detail").hidden = true;

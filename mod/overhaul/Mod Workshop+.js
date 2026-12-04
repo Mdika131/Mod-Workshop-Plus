@@ -45,7 +45,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 13;
+  const VERSION = 14;
 
   /* A newer copy can arrive while an older panel is already running. That is
    * exactly what happens to builds old enough to have a broken self-updater:
@@ -207,7 +207,7 @@
       });
       const id = await store.addFile(name, payloadFor(store, text));
       if (!id) throw new Error("the game refused to store the new file");
-      store.toggle(id, true);
+      await store.toggle(id, true);
       // only remember success: a failed attempt must be retried next launch
       try { localStorage.setItem(SELF_KEY, String(published)); } catch {}
       tell("Workshop updated", "Mod Workshop+ v" + published + " is running.");
@@ -253,17 +253,22 @@
   };
 
   async function applyUpdate(rec, fresh) {
-    const store = storeWith(rec.srcId);
-    if (!store || !store.addFile) throw new Error("this build has no Custom Mod Sources screen");
-    const old = (store.list() || []).find((m) => m && (m.id === rec.srcId || m.name === rec.name));
-    if (old) await store.remove(old.id);
+    const oldStore = storeWith(rec.srcId);
+    if (!oldStore || !oldStore.addFile) throw new Error("this build has no Custom Mod Sources screen");
+    // download first: removing the old copy before a failed fetch would leave
+    // the player with no mod at all
     const res = await fetch(fresh.file, { cache: "no-store" });
     if (!res.ok) throw new Error("the file answered with " + res.status + ".");
     const text = await res.text();
-    const id = await store.addFile(fresh.name, payloadFor(store, text));
-    if (!id) throw new Error("the game could not store the new file");
-    store.toggle(id, true);
-    return { srcId: id };
+    if (!text.trim()) throw new Error("the new file is empty");
+    // a small mod moves to the game's store so the Mod Loader lists it
+    const target = preferredStore(text) || oldStore;
+    const old = (oldStore.list() || []).find((m) => m && (m.id === rec.srcId || m.name === rec.name));
+    if (old) await oldStore.remove(old.id);
+    const added = await addToStore(text, fresh.name);
+    if (!added.id) throw new Error("the game could not store the new file");
+    await added.store.toggle(added.id, true);
+    return { srcId: added.id };
   }
 
 
@@ -284,6 +289,32 @@
   const payloadFor = (store, text) =>
     (store === window.MW_STORE ? text : b64(new TextEncoder().encode(text)));
   const addPayload = (text) => payloadFor(api(), text);
+
+  /* The game's own store is the one the Mod Loader lists, so anything that
+   * fits there should live there. It holds base64 in localStorage, which is
+   * far too small for a 40 MB mod: small files go to the game for visibility,
+   * big ones stay in the workshop's IndexedDB store. */
+  const GAME_STORE_MAX = 1024 * 1024;
+  const gameStoreApi = () => (window.MOD_SOURCES && window.MOD_SOURCES.addFile ? window.MOD_SOURCES : null);
+  const preferredStore = (text) => {
+    const game = gameStoreApi();
+    if (game && String(text).length <= GAME_STORE_MAX) return game;
+    return window.MW_STORE || game || window.MOD_SOURCES;
+  };
+
+  /* Add to the chosen store, falling back to the workshop store when the
+   * game store refuses (usually a full localStorage quota). */
+  async function addToStore(text, name) {
+    let store = preferredStore(text);
+    if (!store || !store.addFile) return { store: null, id: null };
+    let id = null;
+    try { id = await store.addFile(name, payloadFor(store, text)); } catch {}
+    if (!id && store !== window.MW_STORE && window.MW_STORE && window.MW_STORE.addFile) {
+      store = window.MW_STORE;
+      try { id = await store.addFile(name, payloadFor(store, text)); } catch {}
+    }
+    return { store, id };
+  }
   /* Older installs live in the game's store and newer ones in MW_STORE, so
    * both have to be searched or a mod looks missing and installs twice. */
   const gameList = () => {
@@ -770,14 +801,15 @@
       if (!res.ok) throw new Error("The file answered with " + res.status + ".");
       const text = await res.text();
       if (!text.trim()) throw new Error("That file is empty.");
-      const store = api();
-      const id = await store.addFile(m.name, payloadFor(store, text));
-      if (!id) return flash("The game could not store that mod. Storage may be full.");
-      store.toggle(id, true);
+      const added = await addToStore(text, m.name);
+      if (!added.id) return flash("The game could not store that mod. Storage may be full.");
+      await added.store.toggle(added.id, true);
       renderDetail(m.id);
-      track(m, { srcId: id });
+      track(m, { srcId: added.id });
       renderDetail(m.id);
-      flash("Installed and switched on. Switch it off any time in Settings \u2192 Custom Mod Sources.");
+      flash("Installed and switched on. " + (added.store === window.MW_STORE
+        ? "It is kept in the workshop store because it is too large for the mod loader list."
+        : "It is also listed in Settings \u2192 Custom Mod Sources."));
     } catch (e) {
       flash("Install failed: " + String((e && e.message) || e));
     }

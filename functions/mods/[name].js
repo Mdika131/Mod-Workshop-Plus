@@ -24,6 +24,9 @@ export async function onRequest(context) {
   if (context.request.method === "HEAD") {
     return withCors(new Response(null, { status: 200, headers }));
   }
-  const body = await getValueChunks(S, "mods/" + name);
+  const body = await getValueChunks(S, "mods/" + name).catch(() => null);
+  if (!body || !body.byteLength) {
+    return withCors(new Response("The file is incomplete.", { status: 500, headers: { "content-type": "text/plain" } }));
+  }
   return withCors(new Response(body, { status: 200, headers }));
 }

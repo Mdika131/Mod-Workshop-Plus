@@ -116,20 +116,40 @@ export async function putValueChunks(kv, key, value) {
   await kv.put(key + ".meta", JSON.stringify({ chunks: count, size: total }));
 }
 
+/* Read one stored value as bytes, whichever backend is bound. The KV shim
+ * returns a wrapper, R2 returns an object with arrayBuffer(), and a plain KV
+ * returns a string. Chunk reassembly and legacy files both need raw bytes:
+ * handing a wrapper to new Response() is what turned five published mods
+ * into the text "[object Object]". */
+async function readRaw(kv, key) {
+  const value = await kv.get(key);
+  if (value == null) return null;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (value instanceof Uint8Array) return value;
+  if (typeof value === "string") return new TextEncoder().encode(value);
+  if (typeof value.arrayBuffer === "function") return new Uint8Array(await value.arrayBuffer());
+  if (value.body !== undefined) {
+    const body = value.body;
+    if (typeof body.arrayBuffer === "function") return new Uint8Array(await body.arrayBuffer());
+    return asBytes(body);
+  }
+  return null;
+}
+
 export async function getValueChunks(kv, key) {
   const metaObj = await kv.get(key + ".meta");
-  if (!metaObj) return kv.get(key); // older, single-value entry
+  if (!metaObj) return readRaw(kv, key); // older, single-value entry
   const metaRaw = typeof metaObj === "string" ? metaObj : await metaObj.text();
   const meta = JSON.parse(metaRaw);
   const out = new Uint8Array(meta.size);
   let off = 0;
   for (let i = 0; i < meta.chunks; i++) {
-    const part = await kv.get(key + ".part." + i, "arrayBuffer");
+    const part = await readRaw(kv, key + ".part." + i);
     if (!part) throw new Error("A chunk of " + key + " is missing.");
-    out.set(new Uint8Array(part), off);
+    out.set(part, off);
     off += part.byteLength;
   }
-  return out.buffer;
+  return out;
 }
 
 export async function deleteValueChunks(kv, key) {
@@ -391,7 +411,7 @@ export function store(env) {
 
 /* meta.workshopVersion is what the in-game panels compare against, so they
  * can tell the player a newer workshop is available the next time they load. */
-export const WORKSHOP_VERSION = 13;
+export const WORKSHOP_VERSION = 14;
 
 /* Older entries can hold a bare number (2) or no version at all. Normalizing
  * on read fixes what every consumer sees, and the next index write persists
