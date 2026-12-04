@@ -45,7 +45,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 12;
+  const VERSION = 13;
 
   /* A newer copy can arrive while an older panel is already running. That is
    * exactly what happens to builds old enough to have a broken self-updater:
@@ -100,6 +100,17 @@
   };
   /* v1.0.0 style strings, so compare semver then fall back to the hash */
   const semver = (v) => String(v || "").replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
+  /* Number("v1.0.0") is NaN, which used to print as "v1" everywhere. */
+  const showVer = (v) => {
+    const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([a-z0-9.-]+))?$/i.exec(String(v == null ? "" : v).trim());
+    if (!m) return String(v || "v1.0.0");
+    return "v" + [m[1], m[2] || "0", m[3] || "0"].join(".") + (m[4] ? "-" + m[4] : "");
+  };
+  const cmpVer = (a, b) => {
+    const x = semver(a), y = semver(b);
+    for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
+    return 0;
+  };
   const newer = (fresh, rec) => {
     const a = semver(fresh.version);
     const b = semver(rec.version);
@@ -131,7 +142,7 @@
     if (isOpen()) renderList();
     if (!found.length) return;
     if (!autoOn()) {
-      tell("Update available", found.map((x) => x.fresh.name + " v" + (Number(x.fresh.version) || 1)).join(", ") + ". Turn auto-update on in Mod Workshop+ to install it.");
+      tell("Update available", found.map((x) => x.fresh.name + " " + showVer(x.fresh.version)).join(", ") + ". Turn auto-update on in Mod Workshop+ to install it.");
       return;
     }
     // boot and the panel opening can both ask at once; one check at a time
@@ -216,11 +227,11 @@
     for (const item of items) {
       // another check may have updated this one while we were waiting
       const latest = tracked().find((x) => x.id === item.fresh.id);
-      if (latest && (Number(latest.version) || 1) >= (Number(item.fresh.version) || 1) && latest.sha256 === item.fresh.sha256) continue;
+      if (latest && (latest.sha256 ? latest.sha256 === item.fresh.sha256 : cmpVer(latest.version, item.fresh.version) >= 0)) continue;
       try {
         const extra = await applyFn(item.rec, item.fresh);
         track(item.fresh, extra || {});
-        tell("Mod updated", item.fresh.name + " is now v" + (Number(item.fresh.version) || 1) + ".");
+        tell("Mod updated", item.fresh.name + " is now " + showVer(item.fresh.version) + ".");
       } catch (e) {
         tell("Update failed", item.fresh.name + ": " + String((e && e.message) || e));
       }
@@ -604,7 +615,7 @@
     if (S.updates && S.updates.length) {
       parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(51,178,73,.16);font-size:11px;line-height:1.45">' +
         S.updates.length + " mod update" + (S.updates.length === 1 ? "" : "s") + ": " +
-        esc(S.updates.map((x) => x.fresh.name + " v" + (Number(x.fresh.version) || 1)).join(", ")) +
+        esc(S.updates.map((x) => x.fresh.name + " " + showVer(x.fresh.version)).join(", ")) +
         '<button type="button" id="mwUpdateNow" style="display:block;margin-top:6px;padding:6px 8px;border:0;border-radius:6px;background:#33b249;color:#fff;font:inherit;cursor:pointer">Update now</button></div>');
     }
 
@@ -703,7 +714,7 @@
     parts.push('<div style="font-size:12px;line-height:1.5">' + esc(m.description || "No description.") + '</div>');
     parts.push('<div style="font-size:11px;opacity:.5;text-transform:uppercase;margin:10px 0 4px">Details</div>');
     parts.push('<div style="font-size:12px;line-height:1.6">Category: ' + esc(m.category || "other") +
-      '<br>Version: ' + esc(m.version || "v1.0.0") +
+      '<br>Version: ' + esc(showVer(m.version)) +
       (m.updated ? '<br>Updated: ' + esc(m.updated) : '') +
       (m.size ? '<br>Size: ' + esc(m.size >= 1048576 ? (m.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(m.size / 1024)) + " KB") : '') +
       '</div>');

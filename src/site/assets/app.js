@@ -160,7 +160,7 @@
       if (m.updated) {
         const b = document.createElement("span");
         b.className = "badge";
-        b.textContent = gameLabel(m.game) + " · v" + ver(m.version) + " · " + m.updated;
+        b.textContent = gameLabel(m.game) + " · " + ver(m.version) + " · " + m.updated;
         a.appendChild(b);
       }
       li.appendChild(a);
@@ -178,7 +178,7 @@
     $("detail-author").textContent = "by " + (m.author || "Unknown");
     $("detail-desc").textContent = m.description || "No description.";
     $("detail-cat").textContent = (m.category || "other") + (m.size ? " · " + size(m.size) : "");
-    $("detail-updated").textContent = gameLabel(m.game) + " · v" + ver(m.version) + (m.updated ? " · " + m.updated : "");
+    $("detail-updated").textContent = gameLabel(m.game) + " · " + ver(m.version) + (m.updated ? " · " + m.updated : "");
     renderChangelog(m);
     const link = $("detail-file");
     const href = safeHref(m.file);

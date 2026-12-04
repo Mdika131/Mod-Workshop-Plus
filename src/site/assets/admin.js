@@ -14,6 +14,14 @@
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&" + { "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "#39" }[c] + ";");
   const kb = (n) => (!n ? "?" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+  /* Versions are stored as v1.0.0. Number("v1.0.0") is NaN, which used to
+   * render as "v1", and prefixes elsewhere produced "vv1.0.0". Normalize in
+   * one place and never add a "v" on top of the result. */
+  const ver = (v) => {
+    const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([a-z0-9.-]+))?$/i.exec(String(v == null ? "" : v).trim());
+    if (!m) return String(v || "v1.0.0");
+    return "v" + [m[1], m[2] || "0", m[3] || "0"].join(".") + (m[4] ? "-" + m[4] : "");
+  };
 
   async function api(path, options) {
     const token = localStorage.getItem(TOKEN_KEY) || "";
@@ -67,7 +75,7 @@
         '<div class="card-head"><div>' +
         '<div class="card-title">' + esc(entry.name) +
         (entry.kind === "update"
-          ? ' <span class="chip" data-kind="signal">Update v' + esc(entry.previousVersion || 1) + " \u2192 v" + esc((Number(entry.previousVersion) || 1) + 1) + "</span>"
+          ? ' <span class="chip" data-kind="signal">Update ' + esc(ver(entry.previousVersion)) + " \u2192 " + esc(ver(entry.version)) + "</span>"
           : ' <span class="chip">New mod</span>') +
         '</div>' +
         '<div class="card-sub">by ' + esc(entry.author || "Unknown") + " · " + esc(entry.category || "other") + "</div>" +
@@ -75,7 +83,7 @@
         '<div class="card-body">' + esc(entry.description) + "</div>" +
         signals(entry) + aiReport(entry) +
         (entry.kind === "update"
-          ? '<p class="hash">was v' + esc(entry.previousVersion || 1) + ", sha256 " + esc(String(entry.previousSha || "").slice(0, 16)) + "...</p>"
+          ? '<p class="hash">was ' + esc(ver(entry.previousVersion)) + ", sha256 " + esc(String(entry.previousSha || "").slice(0, 16)) + "...</p>"
           : "") +
         '<p class="hash">new sha256 ' + esc(entry.sha256) + "</p>" +
         '<div class="card-actions">' +
@@ -122,7 +130,7 @@
         '<div class="card-title">' + esc(m.name) +
         (m.approval === "auto" ? ' <span class="chip" data-kind="signal">auto-checked</span>' : "") +
         '</div>' +
-        '<div class="card-sub">by ' + esc(m.author || "Unknown") + " · " + esc(m.category || "other") + " · v" + esc(Number(m.version) || 1) + " · " + esc(m.updated || "?") + "</div>" +
+        '<div class="card-sub">by ' + esc(m.author || "Unknown") + " · " + esc(m.category || "other") + " · " + esc(ver(m.version)) + " · " + esc(m.updated || "?") + "</div>" +
         '</div></div><div class="card-actions">' +
         '<a class="btn btn-quiet" href="' + esc(String(m.file || "")) + '" rel="noopener">Open the file</a> ' +
         '<button class="btn btn-danger" data-act="remove">Remove</button>' +

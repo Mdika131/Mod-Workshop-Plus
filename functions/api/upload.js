@@ -189,7 +189,7 @@ export async function onRequestPost(context) {
     changelog,
     kind: isUpdate ? "update" : "new",
     ...(isUpdate ? {
-      previousVersion: target.version || "1.0.0",
+      previousVersion: target.version || "v1.0.0",
       previousSha: target.sha256 || "",
     } : { tokenHash }),
     fileKey,
