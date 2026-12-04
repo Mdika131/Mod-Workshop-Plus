@@ -44,6 +44,21 @@
         <span class="field-label">Changes only what players see. The mod's file name and your update token stay the same.</span>
       </label>
       <label class="field">
+        <span class="field-label">Category (optional)</span>
+        <select id="f-update-cat">
+          <option value="" selected>Leave unchanged</option>
+          <option value="events">events</option>
+          <option value="careers">careers</option>
+          <option value="gameplay">gameplay</option>
+          <option value="ui">ui</option>
+          <option value="graphics">graphics</option>
+          <option value="content">content</option>
+          <option value="cheats">cheats</option>
+          <option value="other">other</option>
+        </select>
+        <span class="field-label">Only changes the label players see. Use it if the current category is wrong.</span>
+      </label>
+      <label class="field">
         <span class="field-label">What's new in this version?</span>
         <textarea id="f-changelog" placeholder="One change per line, for example:&#10;- Added a tax event every five years&#10;- Fixed the interest rate" autocomplete="off"></textarea>
         <span class="field-label">Plain text, one change per line. Saved under the version above and shown on the website only, never in the game.</span>
@@ -148,6 +163,6 @@
   </div>
 </main>
 
-<script src="assets/submit.js?v=14"></script>
+<script src="assets/submit.js?v=15"></script>
 </body>
 </html>

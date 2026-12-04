@@ -113,7 +113,13 @@ export async function onRequestPost(context) {
   const description =
     isUpdate && descriptionInput.length < 10 ? cleanText(target.description, 2000) : descriptionInput;
   const category = isUpdate
-    ? (CATEGORIES.includes(cleanText(target.category, 24)) ? cleanText(target.category, 24) : "other")
+    ? (() => {
+      // explicit opt-in only; the old form field stays ignored so an update
+      // cannot change the category by accident
+      const asked = cleanText(form.get("updateCategory"), 24).toLowerCase();
+      const current = cleanText(target.category, 24).toLowerCase();
+      return asked || (CATEGORIES.includes(current) ? current : "other");
+    })()
     : cleanText(form.get("category"), 24).toLowerCase();
 
   const versionInput = cleanText(form.get("version"), 32);

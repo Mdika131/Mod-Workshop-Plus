@@ -70,7 +70,7 @@
         mod: $("found-mod").dataset.mod || "checked below",
         name: $("f-update-name").value.trim() || $("found-mod").dataset.mod || "unchanged",
         description: $("f-desc").value.trim(),
-        category: "unchanged",
+        category: $("f-update-cat").value || "unchanged",
         version: $("f-version").value.trim() || "bumped automatically",
         changes: changelogLines(),
       }
@@ -195,7 +195,7 @@
     }
   });
 
-  ["f-name", "f-author", "f-desc", "f-cat", "f-game", "f-version", "f-changelog", "f-token", "f-update-name"].forEach((id) => {
+  ["f-name", "f-author", "f-desc", "f-cat", "f-game", "f-version", "f-changelog", "f-token", "f-update-name", "f-update-cat"].forEach((id) => {
     const el = $(id);
     if (el) el.addEventListener("input", preview);
     if (el && el.tagName === "SELECT") el.addEventListener("change", preview);
@@ -230,6 +230,7 @@
     if (isUpdate()) {
       body.set("updateToken", $("f-token").value.trim());
       body.set("displayName", $("f-update-name").value.trim());
+      body.set("updateCategory", $("f-update-cat").value);
     } else {
       body.set("name", $("f-name").value.trim());
       body.set("author", $("f-author").value.trim());

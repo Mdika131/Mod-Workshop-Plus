@@ -70,11 +70,10 @@ export async function publishPending(env, id, base, opts = {}) {
     // a mod removed while its update waited cannot be resurrected by approval
     previous = index.mods.find((m) => m.id === entry.id);
     if (!previous) return { status: 409, error: "That mod was removed while this update was waiting. Reject it." };
-    // The display name may change; author, game, category and icon belong to
-    // the published entry and stay unless the creator sent a new icon.
+    // The display name and category may change, but author, game and icon
+    // belong to the published entry unless the creator sent a new icon.
     built.author = previous.author;
     built.game = previous.game;
-    built.category = previous.category;
     if (!entry.iconKey && previous.icon) built.icon = previous.icon;
   }
 
