@@ -13,7 +13,6 @@
  */
 (() => {
   "use strict";
-  if (window.MOD_WORKSHOP) return;
 
   // Replace with your workshop origin, or set window.MW_INDEX_URL first.
   const DEFAULT_INDEX = "https://mod-workshop-plus.pages.dev/api/mods";
@@ -46,7 +45,31 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 11;
+  const VERSION = 12;
+
+  /* A newer copy can arrive while an older panel is already running. That is
+   * exactly what happens to builds old enough to have a broken self-updater:
+   * they store the new file, start it, and it used to quit on sight of the
+   * running panel. Take over instead, so an old install can still move up. */
+  let tookOver = false;
+  try {
+    const running = window.MOD_WORKSHOP;
+    if (running) {
+      const runningVersion = Number(running.version);
+      // an unversioned panel is older than anything that reports a version
+      if (Number.isFinite(runningVersion) && runningVersion >= VERSION) return;
+      try {
+        if (typeof running.shutdown === "function") running.shutdown();
+        else if (typeof running.close === "function") running.close();
+      } catch {}
+      try { delete window.MOD_WORKSHOP; } catch {}
+      ["mwFab", "mwPanel", "mwWarn"].forEach((nodeId) => {
+        const node = document.getElementById(nodeId);
+        if (node) node.remove();
+      });
+      tookOver = true;
+    }
+  } catch {}
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -786,9 +809,46 @@
 
   /* ------------------------------------------------------- the mod itself */
 
+  /* After taking over, move ourselves into the game's own store and remove
+   * the stale entry, so the next launch loads a current panel first and no
+   * takeover is needed. Best-effort: on failure the takeover still works. */
+  async function healGameStore() {
+    if (!tookOver) return;
+    const game = window.MOD_SOURCES;
+    if (!game || !game.addFile || !game.list) return;
+    try {
+      const list = game.list() || [];
+      const old = list.find((m) => m && /mod workshop/i.test(m.name || ""));
+      if (!old) return;
+      const res = await fetch(ORIGIN + PANEL_FILE + "?v=" + VERSION, { cache: "no-store" });
+      if (!res.ok) return;
+      const text = await res.text();
+      if (!text.includes("const VERSION = " + VERSION + ";")) return;
+      const id = await game.addFile(old.name || "Mod Workshop+", b64(new TextEncoder().encode(text)));
+      if (!id) return;
+      game.toggle(id, true);
+      await game.remove(old.id);
+      // removing the old entry makes the game call its off(), which deletes
+      // the global. Ours is the live panel, so put it back, including when
+      // the game does that a moment later.
+      window.MOD_WORKSHOP = API;
+      [50, 300, 1000].forEach((ms) => setTimeout(() => {
+        if (!window.MOD_WORKSHOP) window.MOD_WORKSHOP = API;
+      }, ms));
+    } catch {}
+  }
+
   // Declared before register(): the game calls on() synchronously from
   // register(), so the global must exist by then.
-  const API = { open: () => setOpen(true), close: () => setOpen(false), reload: loadIndex, state: S, indexUrl: INDEX_URL };
+  const API = {
+    version: VERSION,
+    open: () => setOpen(true),
+    close: () => setOpen(false),
+    reload: loadIndex,
+    state: S,
+    indexUrl: INDEX_URL,
+    shutdown: () => destroyUI(),
+  };
   window.MOD_WORKSHOP = API;
 
   // registered at the top level, the way the game's example mod does it
@@ -802,6 +862,7 @@
       const start = () => {
         buildUI();
         loadIndex();
+        healGameStore();
         console.log("[mw-fab] panel up, index at " + INDEX_URL);
       };
       if (!document.body && document.readyState === "loading") {
