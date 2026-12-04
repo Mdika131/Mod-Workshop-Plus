@@ -41,6 +41,8 @@ import {
   FILE_RE,
   ICON_RE,
 } from "../_shared.js";
+import { reviewUpload } from "../_ai.js";
+import { publishPending } from "../_publish.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -197,20 +199,46 @@ export async function onRequestPost(context) {
     signals: scanCode(code.text),
     uploadedAt: new Date().toISOString(),
   };
+  const base = baseUrl(request, env);
   pending.pending.push(entry);
   await writePending(env, pending.pending);
 
-  const base = baseUrl(request, env);
+  /* Automatic first pass. A clearly safe upload is published here, so a
+   * creator is not stuck waiting for a moderator who is offline. Anything
+   * risky or unclear stays in the queue with a written report. */
+  let published = false;
+  try {
+    entry.ai = await reviewUpload(env, { entry, code: code.text, signals: entry.signals });
+    if (entry.ai.decision === "publish") {
+      const result = await publishPending(env, id, base, { auto: true });
+      if (!result.error) {
+        published = true;
+      } else {
+        entry.ai.decision = "hold";
+        entry.ai.reasons.push("Automatic publish was refused: " + result.error);
+      }
+    }
+  } catch (e) {
+    entry.ai = {
+      verdict: "error", reasons: ["The automatic check failed: " + String((e && e.message) || e).slice(0, 160)],
+      confidence: 0, checkedAt: new Date().toISOString(), decision: "hold",
+    };
+  }
+  if (!published) await writePending(env, pending.pending);
+
   return ok({
     id,
     kind: entry.kind,
     version: entry.version,
-    message: isUpdate
-      ? "Update received. It goes live for players only after a moderator approves it."
-      : "Uploaded. It is waiting for review and is not public yet.",
+    message: published
+      ? (isUpdate ? "Update checked and published. It is live for players now." : "Checked and published. It is live for players now.")
+      : (isUpdate
+        ? "Update received and checked. It goes live after a moderator reviews it."
+        : "Uploaded and checked. It is waiting for review and is not public yet."),
     file: base + "/mods/" + id + ".js",
     sha256: hash,
-    review: "pending",
+    review: published ? "published" : "pending",
+    ...(entry.ai ? { ai: { verdict: entry.ai.verdict, reasons: entry.ai.reasons, decision: entry.ai.decision } } : {}),
     ...(token ? {
       updateToken: token,
       tokenWarning: "Save this token somewhere safe. You need it to update this mod later. Nobody can show it to you again, not even the moderator.",

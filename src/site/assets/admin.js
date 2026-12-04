@@ -38,6 +38,21 @@
     return '<div class="chips">' + chips.join("") + "</div>";
   }
 
+  function aiReport(entry) {
+    const a = entry.ai;
+    if (!a) return "";
+    const published = a.decision === "publish";
+    const reasons = Array.isArray(a.reasons) && a.reasons.length
+      ? '<div class="card-body">' + a.reasons.map((r) => "&bull; " + esc(r)).join("<br>") + "</div>"
+      : "";
+    return '<div class="card-body" style="margin-top:8px;border-left:3px solid ' +
+      (published ? "#3ec65a" : "#e2401f") + ';padding-left:10px">' +
+      "<strong>Auto-check: " + (published ? "published" : "held for review") + "</strong> · " +
+      esc(a.verdict || "unknown") +
+      (Number.isFinite(a.confidence) ? " · " + Math.round(a.confidence * 100) + "%" : "") +
+      "</div>" + reasons;
+  }
+
   function renderPending(list) {
     const box = $("pending");
     box.innerHTML = "";
@@ -58,7 +73,7 @@
         '<div class="card-sub">by ' + esc(entry.author || "Unknown") + " · " + esc(entry.category || "other") + "</div>" +
         "</div></div>" +
         '<div class="card-body">' + esc(entry.description) + "</div>" +
-        signals(entry) +
+        signals(entry) + aiReport(entry) +
         (entry.kind === "update"
           ? '<p class="hash">was v' + esc(entry.previousVersion || 1) + ", sha256 " + esc(String(entry.previousSha || "").slice(0, 16)) + "...</p>"
           : "") +
@@ -104,7 +119,9 @@
       card.className = "card";
       card.innerHTML =
         '<div class="card-head"><div>' +
-        '<div class="card-title">' + esc(m.name) + '</div>' +
+        '<div class="card-title">' + esc(m.name) +
+        (m.approval === "auto" ? ' <span class="chip" data-kind="signal">auto-checked</span>' : "") +
+        '</div>' +
         '<div class="card-sub">by ' + esc(m.author || "Unknown") + " · " + esc(m.category || "other") + " · v" + esc(Number(m.version) || 1) + " · " + esc(m.updated || "?") + "</div>" +
         '</div></div><div class="card-actions">' +
         '<a class="btn btn-quiet" href="' + esc(String(m.file || "")) + '" rel="noopener">Open the file</a> ' +
