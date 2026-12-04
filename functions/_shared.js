@@ -88,10 +88,21 @@ export const entryUrlOk = (url) => !!safeUrl(url);
  * put back together on read, so the 100 MB authorized limit is real. */
 export const CHUNK_BYTES = 20 * 1024 * 1024;
 
-function toBytes(value) {
-  if (typeof value === "string") return new TextEncoder().encode(value);
+/* Storage helpers return either raw bytes (KV) or a small object with .body
+ * (R2-like KV wrapper). Accept both so a chunked or a legacy file can be
+ * written back out without turning into an empty entry. */
+export function asBytes(value) {
+  if (value == null) return null;
+  if (value instanceof Uint8Array) return value;
   if (value instanceof ArrayBuffer) return new Uint8Array(value);
-  return value;
+  if (typeof value === "string") return new TextEncoder().encode(value);
+  if (value.body !== undefined) return asBytes(value.body);
+  return null;
+}
+
+function toBytes(value) {
+  const bytes = asBytes(value);
+  return bytes === null ? value : bytes;
 }
 
 export async function putValueChunks(kv, key, value) {
@@ -201,11 +212,13 @@ export function validateVersion(v) {
   if (!VERSION_REGEX.test(s)) {
     return { ok: false, error: "Version must be like 1.0.0, v1.2, or 2.0.0-beta" };
   }
-  // Normalize: ensure leading 'v', at least major.minor.patch
-  const normalized = s.startsWith("v") ? s : "v" + s;
-  const parts = normalized.slice(1).split(".");
-  while (parts.length < 3) parts.push("0");
-  return { ok: true, version: "v" + parts.slice(0, 3).join(".") };
+  // Build the version from its parts so approval always accepts what upload
+  // accepted. A typed "V2.0-BETA" used to become "vV2.0-BETA", which failed
+  // entryIsSafe() later with a confusing validation error at approval time.
+  const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([a-z0-9.-]+))?$/i.exec(s);
+  if (!m) return { ok: false, error: "Version must be like 1.0.0, v1.2, or 2.0.0-beta" };
+  const pre = m[4] ? "-" + m[4].toLowerCase() : "";
+  return { ok: true, version: "v" + [m[1], m[2] || "0", m[3] || "0"].join(".") + pre };
 }
 
 export function validateChangelog(cl) {

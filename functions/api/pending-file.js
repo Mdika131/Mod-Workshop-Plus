@@ -2,7 +2,7 @@
  * before approving it. Moderator token required. Served as text so it
  * renders in a browser tab instead of executing.
  */
-import { fail, cleanText, readPending, requireModerator, store, getValueChunks } from "../_shared.js";
+import { fail, cleanText, readPending, requireModerator, store, getValueChunks, asBytes } from "../_shared.js";
 
 export async function onRequestGet(context) {
   const denied = await requireModerator(context.request, context.env);
@@ -21,7 +21,7 @@ export async function onRequestGet(context) {
   const obj = hasMeta ? await getValueChunks(S, entry.fileKey) : await S.get(entry.fileKey);
   if (!obj) return fail(404, "The uploaded file is missing from storage.");
 
-  return new Response(await obj.text(), {
+  return new Response(new TextDecoder().decode(asBytes(obj)), {
     status: 200,
     headers: {
       "content-type": "text/plain; charset=utf-8",

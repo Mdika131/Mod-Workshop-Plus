@@ -25,6 +25,9 @@ import {
   putValueChunks,
   getValueChunks,
   deleteValueChunks,
+  asBytes,
+  sha256Hex,
+  validateVersion,
   requireModerator,
   baseUrl,
   slugify,
@@ -44,7 +47,7 @@ function buildEntry(entry, base, hash) {
     description: cleanText(entry.description, 2000),
     category: CATEGORIES.includes(entry.category) ? entry.category : "other",
     game: GAMES.includes(entry.game) ? entry.game : "nabloolife-classic",
-    version: entry.version,
+    version: (() => { const v = validateVersion(entry.version); return v.ok ? v.version : "v1.0.0"; })(),
     changelog: Array.isArray(entry.changelog) ? entry.changelog : [],
     file: base + "/mods/" + entry.id + ".js",
     sha256: hash,
@@ -102,13 +105,19 @@ export async function onRequestPost(context) {
       built.game = prev.game;
       // version/changelog are web-only, not written to game index
     }
-    if (!entryIsSafe(built)) return fail(409, "That entry failed validation and will not be published.");
     const fileObj = await S.get(entry.fileKey + ".meta")
       ? await getValueChunks(S, entry.fileKey)
       : await S.get(entry.fileKey);
-    if (!fileObj) return fail(409, "The uploaded file is missing from storage. Reject this one.");
+    const bytes = asBytes(fileObj);
+    if (!bytes) return fail(409, "The uploaded file is missing from storage. Reject this one.");
+    // An older submission may have a hash upload never recorded. Recompute it
+    // from the stored file so it can still be approved.
+    if (!/^[a-f0-9]{64}$/.test(String(built.sha256 || ""))) {
+      built.sha256 = await sha256Hex(bytes);
+    }
+    if (!entryIsSafe(built)) return fail(409, "That entry failed validation and will not be published.");
 
-    await putValueChunks(S, "mods/" + entry.id + ".js", fileObj);
+    await putValueChunks(S, "mods/" + entry.id + ".js", bytes);
     if (entry.iconKey) {
       const iconObj = await S.get(entry.iconKey);
       if (iconObj) {
