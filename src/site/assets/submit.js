@@ -74,7 +74,7 @@
         mod: $("found-mod").dataset.mod || "checked below",
         name: $("f-update-name").value.trim() || $("found-mod").dataset.mod || "unchanged",
         description: $("f-desc").value.trim() || "kept from the published mod",
-        category: $("f-cat").value,
+        category: "unchanged",
         version: $("f-version").value.trim() || "bumped automatically",
         changes: changelogLines(),
       }
@@ -220,7 +220,6 @@
     const body = new FormData();
     // an update with no description typed keeps the published one
     if (!isUpdate()) body.set("description", $("f-desc").value.trim());
-    body.set("category", $("f-cat").value);
     body.set("file", picked, picked.name);
     if (pickedIcon) body.set("icon", pickedIcon, pickedIcon.name);
     // version and changelog are set on new mods and on updates: an update leaves
@@ -234,6 +233,7 @@
       body.set("name", $("f-name").value.trim());
       body.set("author", $("f-author").value.trim());
       body.set("game", $("f-game").value);
+      body.set("category", $("f-cat").value);
     }
 
     $("send").disabled = true;

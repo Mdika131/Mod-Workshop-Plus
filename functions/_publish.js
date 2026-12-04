@@ -65,13 +65,17 @@ export async function publishPending(env, id, base, opts = {}) {
   const entry = pending.pending[i];
 
   const built = buildEntry(entry, base, entry.sha256, !!opts.auto);
+  let previous = null;
   if (entry.kind === "update") {
     // a mod removed while its update waited cannot be resurrected by approval
-    const prev = index.mods.find((m) => m.id === entry.id);
-    if (!prev) return { status: 409, error: "That mod was removed while this update was waiting. Reject it." };
-    // The display name may change; author and game stay locked to the original.
-    built.author = prev.author;
-    built.game = prev.game;
+    previous = index.mods.find((m) => m.id === entry.id);
+    if (!previous) return { status: 409, error: "That mod was removed while this update was waiting. Reject it." };
+    // The display name may change; author, game, category and icon belong to
+    // the published entry and stay unless the creator sent a new icon.
+    built.author = previous.author;
+    built.game = previous.game;
+    built.category = previous.category;
+    if (!entry.iconKey && previous.icon) built.icon = previous.icon;
   }
 
   const fileObj = await S.get(entry.fileKey + ".meta")
@@ -89,6 +93,14 @@ export async function publishPending(env, id, base, opts = {}) {
       await S.put("icons/" + entry.id + "." + entry.iconKey.split(".").pop(), iconObj.body, {
         httpMetadata: iconObj.httpMetadata,
       });
+      // replacing an icon leaves the old file behind unless it is removed
+      if (previous && previous.icon) {
+        const oldName = String(previous.icon).split("/").pop();
+        const newName = entry.id + "." + entry.iconKey.split(".").pop();
+        if (oldName !== newName && /^[a-z0-9][a-z0-9-]{1,58}\.(png|jpe?g|webp|gif)$/i.test(oldName)) {
+          await S.delete("icons/" + oldName).catch(() => {});
+        }
+      }
     }
   }
 

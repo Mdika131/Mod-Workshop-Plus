@@ -40,6 +40,7 @@ import {
   withCors,
   FILE_RE,
   ICON_RE,
+  CATEGORIES,
 } from "../_shared.js";
 import { reviewUpload } from "../_ai.js";
 import { publishPending } from "../_publish.js";
@@ -98,9 +99,10 @@ export async function onRequestPost(context) {
     return fail(400, "Pick a .js file from your device first.");
   }
 
-  /* An update keeps the published author and game. The creator may supply a
-   * new display name, but the id minted on first upload is always kept: that
-   * is the file name, so changing it would break every installed copy. */
+  /* An update keeps the published author, game and category. The creator may
+   * supply a new display name, but the id minted on first upload is always
+   * kept: that is the file name, so changing it would break every installed
+   * copy. Category is not sent by the update form at all. */
   const requestedName = isUpdate ? cleanText(form.get("displayName"), 80) : "";
   const name = isUpdate ? (requestedName || cleanText(target.name, 80)) : cleanText(form.get("name"), 80);
   const author = isUpdate ? cleanText(target.author, 60) : cleanText(form.get("author"), 60);
@@ -110,7 +112,9 @@ export async function onRequestPost(context) {
   const descriptionInput = cleanText(form.get("description"), 2000);
   const description =
     isUpdate && descriptionInput.length < 10 ? cleanText(target.description, 2000) : descriptionInput;
-  const category = cleanText(form.get("category"), 24).toLowerCase();
+  const category = isUpdate
+    ? (CATEGORIES.includes(cleanText(target.category, 24)) ? cleanText(target.category, 24) : "other")
+    : cleanText(form.get("category"), 24).toLowerCase();
 
   const versionInput = cleanText(form.get("version"), 32);
   // The changelog arrives as plain text: one change per line. The version it
