@@ -22,14 +22,18 @@
   const GAME = "nabloolife-overhaul";
   const UNCONFIGURED = /REPLACE-WITH-YOUR-PAGES-DOMAIN/.test(INDEX_URL) || !/^https:\/\//i.test(INDEX_URL);
   const PANEL_FILE = "/mod-workshop-overhaul.js";
+  // resolved once: an unusable INDEX_URL must not break rendering
+  const ORIGIN = (() => { try { return new URL(INDEX_URL).origin; } catch { return ""; } })();
 
-  /* This panel is a source in the game's own store. Remember which one is
+  /* This panel is a source in one of the mod stores. Remember which one is
    * us so a newer build can replace it without asking the player to do it. */
   let selfSourceId = null;
   let selfSourceName = "Mod Workshop+";
   try {
     const here = document.currentScript && document.currentScript.src;
-    const list = window.MOD_SOURCES && MOD_SOURCES.list ? MOD_SOURCES.list() : [];
+    const list = [window.MOD_SOURCES, window.MW_STORE]
+      .filter((s) => s && s.list)
+      .flatMap((s) => { try { return s.list() || []; } catch { return []; } });
     const mine = (here && list.find((x) => x && x.src === here)) ||
       list.find((x) => x && /mod workshop/i.test(x.name || ""));
     if (mine) { selfSourceId = mine.id; selfSourceName = mine.name || selfSourceName; }
@@ -42,11 +46,12 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 10;
+  const VERSION = 11;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
   S.workshopUpdate = false;
+  S.workshopUpdateError = null;
   let applyFn = null;
   let updateChain = Promise.resolve();
   const isOpen = () => !!(panel && panel.style.display !== "none");
@@ -86,6 +91,7 @@
     S.workshopUpdate = Number.isFinite(published) && published !== VERSION;
     if (S.workshopUpdate) {
       tell("Workshop update available", "Mod Workshop+ v" + meta.workshopVersion + " is installing now.");
+      S.workshopUpdateError = null;
       updateChain = updateChain.then(() => {
         if (selfSourceId) return selfUpdate(meta.workshopVersion);
         // this copy is older than the self-updater, so it cannot move itself
@@ -112,28 +118,69 @@
   /* Replace our own source with the published file. The new copy runs from
    * a fresh blob URL, registers itself and rebuilds the panel. */
   const SELF_KEY = "mw-self-update-build";
-  async function selfUpdate(published) {
-    let tried = "";
-    try { tried = localStorage.getItem(SELF_KEY) || ""; } catch {}
-    if (tried === String(published)) return;
-    try { localStorage.setItem(SELF_KEY, String(published)); } catch {}
-    if (!selfSourceId || !api() || !api().addFile) {
-      tell("Workshop update", "A newer workshop is out. Open " + PANEL_FILE + " in a browser and re-add the file under Settings \u2192 Custom Mod Sources.");
-      return;
+  /* One attempt per session. A stored flag is not trusted: an earlier build
+   * wrote it before the replacement had actually worked, which left a panel
+   * that said "installing" on every launch and never changed. The real
+   * condition is VERSION vs the published version, checked each launch. */
+  let selfTrying = false;
+
+  /* The panel is usually a source in the game's own store, not in MW_STORE.
+   * Picking the wrong one removes nothing and adds a duplicate copy that
+   * bails out because a panel is already running. Use whichever store
+   * actually holds our own source id. */
+  const selfStore = () => {
+    const stores = [window.MOD_SOURCES, window.MW_STORE].filter((s) => s && s.list);
+    if (selfSourceId) {
+      const owner = stores.find((s) => {
+        try { return s.list().some((m) => m && m.id === selfSourceId); } catch { return false; }
+      });
+      if (owner) return owner;
     }
+    return window.MOD_SOURCES || window.MW_STORE || null;
+  };
+
+  async function selfUpdate(published) {
+    if (selfTrying) return;
+    selfTrying = true;
+    const store = selfStore();
     try {
-      const origin = new URL(INDEX_URL).origin;
+      if (!selfSourceId || !store || !store.addFile) {
+        tell("Workshop update", "A newer workshop is out. Open " + PANEL_FILE + " in a browser and re-add the file under Settings \u2192 Custom Mod Sources.");
+        return;
+      }
+      const origin = ORIGIN;
       const res = await fetch(origin + PANEL_FILE + "?v=" + published, { cache: "no-store" });
       if (!res.ok) throw new Error("the file answered with " + res.status);
       const text = await res.text();
       if (!text.trim()) throw new Error("the new file is empty");
+      // the index can report a version before the new file is served. Do not
+      // replace a good install with the same old build.
+      const marker = "const VERSION = " + published + ";";
+      if (!text.includes(marker)) throw new Error("the published file is still v" + VERSION + "; try again after the deploy finishes");
       const name = selfSourceName;
-      await api().remove(selfSourceId);
-      const id = await api().addFile(name, addPayload(text));
+      await store.remove(selfSourceId);
+      // the game may not fire off() on removal, and the new copy refuses to
+      // start while a panel global exists. Shut this one down explicitly.
+      try { if (window.MOD_WORKSHOP === API) destroyUI(); } catch {}
+      // an earlier version may have left a duplicate copy behind (in either
+      // store); drop it so only one panel can ever run
+      [window.MOD_SOURCES, window.MW_STORE].filter((s) => s && s.list && s.remove).forEach((s) => {
+        try {
+          (s.list() || [])
+            .filter((m) => m && m.name === name && m.id !== selfSourceId)
+            .forEach((m) => { s.remove(m.id); });
+        } catch {}
+      });
+      const id = await store.addFile(name, payloadFor(store, text));
       if (!id) throw new Error("the game refused to store the new file");
-      api().toggle(id, true);
+      store.toggle(id, true);
+      // only remember success: a failed attempt must be retried next launch
+      try { localStorage.setItem(SELF_KEY, String(published)); } catch {}
       tell("Workshop updated", "Mod Workshop+ v" + published + " is running.");
     } catch (e) {
+      try { localStorage.removeItem(SELF_KEY); } catch {}
+      S.workshopUpdateError = String((e && e.message) || e);
+      if (isOpen()) renderList();
       tell("Workshop update failed", "Open " + PANEL_FILE + " in a browser and re-add it under Settings \u2192 Custom Mod Sources: " + String((e && e.message) || e));
     }
   }
@@ -158,16 +205,30 @@
     if (isOpen()) renderList();
   }
 
+  /* A tracked mod may live in either store: new installs go to MW_STORE,
+   * older ones are in the game's own sources. Update the one that holds it. */
+  const storeWith = (srcId) => {
+    const stores = [window.MW_STORE, window.MOD_SOURCES].filter((s) => s && s.list);
+    if (srcId) {
+      const owner = stores.find((s) => {
+        try { return s.list().some((m) => m && m.id === srcId); } catch { return false; }
+      });
+      if (owner) return owner;
+    }
+    return api();
+  };
+
   async function applyUpdate(rec, fresh) {
-    if (!api() || !api().addFile) throw new Error("this build has no Custom Mod Sources screen");
-    const old = api().list().find((m) => m && (m.id === rec.srcId || m.name === rec.name));
-    if (old) await api().remove(old.id);
+    const store = storeWith(rec.srcId);
+    if (!store || !store.addFile) throw new Error("this build has no Custom Mod Sources screen");
+    const old = (store.list() || []).find((m) => m && (m.id === rec.srcId || m.name === rec.name));
+    if (old) await store.remove(old.id);
     const res = await fetch(fresh.file, { cache: "no-store" });
     if (!res.ok) throw new Error("the file answered with " + res.status + ".");
     const text = await res.text();
-    const id = await api().addFile(fresh.name, addPayload(text));
+    const id = await store.addFile(fresh.name, payloadFor(store, text));
     if (!id) throw new Error("the game could not store the new file");
-    api().toggle(id, true);
+    store.toggle(id, true);
     return { srcId: id };
   }
 
@@ -185,9 +246,23 @@
   /* Prefer the workshop's own IndexedDB store: it keeps mods as Blobs, so a
  * 40 MB mod can be installed in game. Fall back to the game's store. */
   const api = () => window.MW_STORE || window.MOD_SOURCES;
-  const addPayload = (text) =>
-    window.MW_STORE ? text : b64(new TextEncoder().encode(text));
-  const gameList = () => (api() && api().list ? api().list() : []);
+  /* MW_STORE takes a Blob or text; the game's store takes base64. */
+  const payloadFor = (store, text) =>
+    (store === window.MW_STORE ? text : b64(new TextEncoder().encode(text)));
+  const addPayload = (text) => payloadFor(api(), text);
+  /* Older installs live in the game's store and newer ones in MW_STORE, so
+   * both have to be searched or a mod looks missing and installs twice. */
+  const gameList = () => {
+    const out = [];
+    [window.MOD_SOURCES, window.MW_STORE].filter((s) => s && s.list).forEach((s) => {
+      try {
+        (s.list() || []).forEach((m) => {
+          if (m && !out.some((x) => x.id === m.id)) out.push(m);
+        });
+      } catch {}
+    });
+    return out;
+  };
   /* A creator may change only the display name, so names are no longer a safe
    * match key. The workshop id and the stored source id are stable. */
   const installedFor = (m) => {
@@ -207,7 +282,7 @@
     return list.find((x) => x && x.name === m.name) || null;
   };
   const isInstalled = (m) => !!installedFor(m);
-  const loaderMissing = () => !!document.getElementById("mwFab") && !api();
+  const loaderMissing = () => !!document.getElementById("mwFab") && !window.MOD_SOURCES && !window.MW_STORE;
 
   const b64 = (bytes) => {
     let bin = "";
@@ -496,7 +571,12 @@
       ' style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid rgba(255,255,255,.15);border-radius:7px;font:inherit;font-size:13px;background:#2a2a2e;color:#fff;margin-bottom:6px">');
     parts.push('<div style="padding:8px 9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.12);font-size:10px;line-height:1.45;opacity:.9">Mods for both games are listed here. A mod tagged for the other game may not work on this one, and nothing here checks it for you. Install at your own risk.</div>');
     if (S.workshopUpdate) {
-      parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.18);font-size:11px;line-height:1.45">A newer Mod Workshop+ is available. Installing it now from the workshop site.</div>');
+      parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.18);font-size:11px;line-height:1.45">' +
+        (S.workshopUpdateError
+          ? "Mod Workshop+ could not update itself: " + esc(S.workshopUpdateError) +
+            '<a href="' + esc(ORIGIN + PANEL_FILE) + '" target="_blank" rel="noopener" style="display:block;margin-top:6px;color:#ffb4a4">Open the new file</a> and add it again in Settings \u2192 Custom Mod Sources.'
+          : "A newer Mod Workshop+ is available. Installing it now from the workshop site.") +
+        "</div>");
     }
     if (S.updates && S.updates.length) {
       parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(51,178,73,.16);font-size:11px;line-height:1.45">' +
@@ -656,9 +736,10 @@
       if (!res.ok) throw new Error("The file answered with " + res.status + ".");
       const text = await res.text();
       if (!text.trim()) throw new Error("That file is empty.");
-      const id = await api().addFile(m.name, addPayload(text));
+      const store = api();
+      const id = await store.addFile(m.name, payloadFor(store, text));
       if (!id) return flash("The game could not store that mod. Storage may be full.");
-      api().toggle(id, true);
+      store.toggle(id, true);
       renderDetail(m.id);
       track(m, { srcId: id });
       renderDetail(m.id);
@@ -672,7 +753,7 @@
     const on = installedFor(m);
     if (!on) return flash("That mod is not on this device.");
     try {
-      await api().remove(on.id);
+      await storeWith(on.id).remove(on.id);
       renderDetail(m.id);
       flash("Removed. Anything it already changed stays until you reload the game.");
     } catch (e) {
