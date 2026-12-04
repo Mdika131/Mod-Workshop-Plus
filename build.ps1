@@ -25,7 +25,11 @@ Copy-Item (Join-Path $root "src\site\*") $dist -Recurse -Force
 # Renamed here on purpose: a file name with a space and a "+" is awkward to
 # paste into the game's "From a URL" box.
 Copy-Item (Join-Path $root "mod\Mod Workshop+.js") (Join-Path $dist "mod-workshop-plus.js") -Force
-Copy-Item (Join-Path $root "mod\overhaul\Mod Workshop+.js") (Join-Path $dist "mod-workshop-overhaul.js") -Force
+# the Overhaul panel bundles its storage backend first: IndexedDB + Blobs so
+# large mods can be installed in game
+$overhaulJs = [System.IO.File]::ReadAllText((Join-Path $root "mod\overhaul\mw-store.js")) + "`n" +
+  [System.IO.File]::ReadAllText((Join-Path $root "mod\overhaul\Mod Workshop+.js"))
+[System.IO.File]::WriteAllText((Join-Path $dist "mod-workshop-overhaul.js"), $overhaulJs)
 
 # the backend: root copy for Cloudflare's git build, dist copy for
 # `wrangler pages deploy dist` and the dashboard's zip upload

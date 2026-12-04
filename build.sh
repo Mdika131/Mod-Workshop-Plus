@@ -22,7 +22,7 @@ cp -R "$ROOT/src/site/." "$DIST/"
 # Renamed here on purpose: a file name with a space and a "+" is awkward to
 # paste into the game's "From a URL" box.
 cp "$ROOT/mod/Mod Workshop+.js" "$DIST/mod-workshop-plus.js"
-cp "$ROOT/mod/overhaul/Mod Workshop+.js" "$DIST/mod-workshop-overhaul.js"
+cat "$ROOT/mod/overhaul/mw-store.js" "$ROOT/mod/overhaul/Mod Workshop+.js" > "$DIST/mod-workshop-overhaul.js"
 
 # the backend: root copy for Cloudflare's git build, dist copy for
 # `wrangler pages deploy dist` and the dashboard's zip upload

@@ -41,7 +41,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 6;
+  const VERSION = 7;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -128,7 +128,7 @@
       if (!text.trim()) throw new Error("the new file is empty");
       const name = selfSourceName;
       api().remove(selfSourceId);
-      const id = api().addFile(name, b64(new TextEncoder().encode(text)));
+      const id = api().addFile(name, addPayload(text));
       if (!id) throw new Error("the game refused to store the new file");
       api().toggle(id, true);
       tell("Workshop updated", "Mod Workshop+ v" + published + " is running.");
@@ -164,7 +164,7 @@
     const res = await fetch(fresh.file, { cache: "no-store" });
     if (!res.ok) throw new Error("the file answered with " + res.status + ".");
     const text = await res.text();
-    const id = api().addFile(fresh.name, b64(new TextEncoder().encode(text)));
+    const id = api().addFile(fresh.name, addPayload(text));
     if (!id) throw new Error("the game could not store the new file");
     api().toggle(id, true);
     return { srcId: id };
@@ -181,7 +181,11 @@
 
   /* ------------------------------------------------------------ the game */
 
-  const api = () => window.MOD_SOURCES;
+  /* Prefer the workshop's own IndexedDB store: it keeps mods as Blobs, so a
+ * 40 MB mod can be installed in game. Fall back to the game's store. */
+  const api = () => window.MW_STORE || window.MOD_SOURCES;
+  const addPayload = (text) =>
+    window.MW_STORE ? text : b64(new TextEncoder().encode(text));
   const gameList = () => (api() && api().list ? api().list() : []);
   // the workshop installs under the mod's own name, so that is the match key
   const installedFor = (m) => gameList().find((x) => x && x.name === m.name);
@@ -614,7 +618,7 @@
       if (!res.ok) throw new Error("The file answered with " + res.status + ".");
       const text = await res.text();
       if (!text.trim()) throw new Error("That file is empty.");
-      const id = api().addFile(m.name, b64(new TextEncoder().encode(text)));
+      const id = api().addFile(m.name, addPayload(text));
       if (!id) return flash("The game could not store that mod. Storage may be full.");
       api().toggle(id, true);
       renderDetail(m.id);
@@ -673,6 +677,7 @@
     on() {
       if (!document.body) return false;
       window.MOD_WORKSHOP = API;
+      if (window.MW_STORE) window.MW_STORE.boot();
       buildUI();
       loadIndex();
       console.log("[mw-fab] panel up, index at " + INDEX_URL);
