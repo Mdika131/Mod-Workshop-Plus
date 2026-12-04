@@ -88,6 +88,7 @@
         '<p class="hash">new sha256 ' + esc(entry.sha256) + "</p>" +
         '<div class="card-actions">' +
         '<button class="btn btn-quiet" data-act="read">Read the code</button>' +
+        '<button class="btn btn-quiet" data-act="recheck">Re-run check</button>' +
         '<button class="btn btn-primary" data-act="approve">Approve</button>' +
         '<button class="btn btn-danger" data-act="reject">Reject</button>' +
         "</div>";
@@ -105,6 +106,20 @@
           if (w) w.document.title = entry.id + ".js (review copy)";
           else window.location.href = url;
           setMsg("Opened a read-only copy. It is .txt so it cannot run.");
+        } catch (e) {
+          setMsg(String((e && e.message) || e), true);
+        }
+      };
+      card.querySelector('[data-act="recheck"]').onclick = async () => {
+        setMsg("Re-running the check on " + entry.name + "...");
+        try {
+          const data = await api("api/ai-check", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ id: entry.id }),
+          });
+          setMsg(data.message || "Checked.");
+          await reload();
         } catch (e) {
           setMsg(String((e && e.message) || e), true);
         }
@@ -182,6 +197,29 @@
     setMsg("Token removed from this browser.");
   };
   $("reload").onclick = reload;
+
+  $("ai-test").onclick = async () => {
+    const code = $("ai-code").value;
+    if (!code.trim()) return setMsg("Paste some code first.", true);
+    setMsg("Checking...");
+    try {
+      const data = await api("api/ai-check", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const r = data.report || {};
+      const lines = [
+        "Verdict: " + (r.verdict || "?") + " · decision: " + (r.decision || "hold") +
+          " · confidence: " + Math.round((Number(r.confidence) || 0) * 100) + "%",
+      ];
+      (r.reasons || []).forEach((x) => lines.push("• " + x));
+      $("ai-out").textContent = lines.join("\n");
+      setMsg("Checked. Nothing was uploaded or published.");
+    } catch (e) {
+      setMsg(String((e && e.message) || e), true);
+    }
+  };
 
   if (localStorage.getItem(TOKEN_KEY)) reload();
   else setMsg("Save the moderator token to load the queues.");

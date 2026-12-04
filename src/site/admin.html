@@ -45,6 +45,19 @@
 
   <div id="msg" class="status" role="status" aria-live="polite"></div>
 
+  <section class="card" aria-label="Test the automatic check">
+    <div class="card-title">Test the automatic check</div>
+    <p class="card-sub">Paste a mod's code to see how the AI judges it. Nothing is uploaded, published or stored.</p>
+    <label class="field">
+      <span class="field-label">Code</span>
+      <textarea id="ai-code" rows="8" placeholder="Paste the .js contents here"></textarea>
+    </label>
+    <div class="card-actions">
+      <button id="ai-test" class="btn btn-quiet" type="button">Check this code</button>
+    </div>
+    <pre id="ai-out" class="preview" style="max-height:none"></pre>
+  </section>
+
   <h2>Waiting for review</h2>
   <div id="pending" class="stack"></div>
 
@@ -52,6 +65,6 @@
   <div id="published" class="stack"></div>
 </main>
 
-<script src="assets/admin.js?v=10"></script>
+<script src="assets/admin.js?v=14"></script>
 </body>
 </html>
