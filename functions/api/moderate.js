@@ -22,6 +22,9 @@ import {
   readOwners,
   writeOwners,
   store,
+  putValueChunks,
+  getValueChunks,
+  deleteValueChunks,
   requireModerator,
   baseUrl,
   slugify,
@@ -100,12 +103,12 @@ export async function onRequestPost(context) {
       // version/changelog are web-only, not written to game index
     }
     if (!entryIsSafe(built)) return fail(409, "That entry failed validation and will not be published.");
-    const fileObj = await S.get(entry.fileKey);
+    const fileObj = await S.get(entry.fileKey + ".meta")
+      ? await getValueChunks(S, entry.fileKey)
+      : await S.get(entry.fileKey);
     if (!fileObj) return fail(409, "The uploaded file is missing from storage. Reject this one.");
 
-    await S.put("mods/" + entry.id + ".js", fileObj.body, {
-      httpMetadata: { contentType: "application/javascript; charset=utf-8" },
-    });
+    await putValueChunks(S, "mods/" + entry.id + ".js", fileObj);
     if (entry.iconKey) {
       const iconObj = await S.get(entry.iconKey);
       if (iconObj) {
@@ -129,7 +132,7 @@ export async function onRequestPost(context) {
     pending.pending.splice(i, 1);
     await writePending(env, pending.pending);
 
-    await S.delete(entry.fileKey).catch(() => {});
+    await deleteValueChunks(S, entry.fileKey);
     if (entry.iconKey) await S.delete(entry.iconKey).catch(() => {});
 
     return ok({
@@ -145,7 +148,7 @@ export async function onRequestPost(context) {
     const entry = pending.pending[i];
     pending.pending.splice(i, 1);
     await writePending(env, pending.pending);
-    await S.delete(entry.fileKey).catch(() => {});
+    await deleteValueChunks(S, entry.fileKey);
     if (entry.iconKey) await S.delete(entry.iconKey).catch(() => {});
     return ok({ message: "Rejected " + entry.name + "." });
   }
@@ -162,7 +165,7 @@ export async function onRequestPost(context) {
   }
   const fileName = String(entry.file || "").split("/").pop();
   if (/^[a-z0-9][a-z0-9-]{1,58}\.js$/i.test(fileName)) {
-    await S.delete("mods/" + fileName).catch(() => {});
+    await deleteValueChunks(S, "mods/" + fileName);
   }
   if (entry.icon) {
     const iconName = String(entry.icon).split("/").pop();

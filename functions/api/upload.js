@@ -31,6 +31,7 @@ import {
   readOwners,
   verifyToken,
   store,
+  putValueChunks,
   sha256Hex,
   newToken,
   baseUrl,
@@ -134,10 +135,11 @@ export async function onRequestPost(context) {
     return fail(409, 'A mod called "' + id + '" is already waiting for review. Pick a different name.');
   }
 
-  const hash = await sha256Hex(new TextEncoder().encode(code.text));
+  const codeBytes = new TextEncoder().encode(code.text);
+  const hash = await sha256Hex(codeBytes);
   const S = store(env);
   const fileKey = "pending/" + id + ".js";
-  await S.put(fileKey, code.text);
+  await putValueChunks(S, fileKey, codeBytes);
 
   let iconKey = null;
   if (iconInfo) {

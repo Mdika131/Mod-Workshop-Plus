@@ -1,8 +1,8 @@
-﻿/* GET /api/pending-file?id=<slug>.js â€” lets a reviewer read a submission
+/* GET /api/pending-file?id=<slug>.js â€” lets a reviewer read a submission
  * before approving it. Moderator token required. Served as text so it
  * renders in a browser tab instead of executing.
  */
-import { fail, cleanText, readPending, requireModerator, store } from "../_shared.js";
+import { fail, cleanText, readPending, requireModerator, store, getValueChunks } from "../_shared.js";
 
 export async function onRequestGet(context) {
   const denied = await requireModerator(context.request, context.env);
@@ -16,7 +16,9 @@ export async function onRequestGet(context) {
   const entry = pending.pending.find((p) => p.id === id.replace(/\.js$/i, ""));
   if (!entry) return fail(404, "Nothing waiting for review with that id.");
 
-  const obj = await store(context.env).get(entry.fileKey);
+  const S = store(context.env);
+  const hasMeta = !!(await S.get(entry.fileKey + ".meta"));
+  const obj = hasMeta ? await getValueChunks(S, entry.fileKey) : await S.get(entry.fileKey);
   if (!obj) return fail(404, "The uploaded file is missing from storage.");
 
   return new Response(await obj.text(), {

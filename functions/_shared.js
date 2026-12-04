@@ -84,6 +84,53 @@ export const entryUrlOk = (url) => !!safeUrl(url);
 
 /* ------------------------------------------------------------------ limits */
 
+/* KV allows only 25 MiB in one value. Bigger mods are split into parts and
+ * put back together on read, so the 100 MB authorized limit is real. */
+export const CHUNK_BYTES = 20 * 1024 * 1024;
+
+function toBytes(value) {
+  if (typeof value === "string") return new TextEncoder().encode(value);
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  return value;
+}
+
+export async function putValueChunks(kv, key, value) {
+  const bytes = toBytes(value);
+  const total = bytes.byteLength;
+  const count = Math.max(1, Math.ceil(total / CHUNK_BYTES));
+  for (let i = 0; i < count; i++) {
+    const part = bytes.slice(i * CHUNK_BYTES, Math.min(total, (i + 1) * CHUNK_BYTES));
+    await kv.put(key + ".part." + i, part);
+  }
+  await kv.put(key + ".meta", JSON.stringify({ chunks: count, size: total }));
+}
+
+export async function getValueChunks(kv, key) {
+  const metaRaw = await kv.get(key + ".meta");
+  if (!metaRaw) return kv.get(key); // older, single-value entry
+  const meta = JSON.parse(metaRaw);
+  const out = new Uint8Array(meta.size);
+  let off = 0;
+  for (let i = 0; i < meta.chunks; i++) {
+    const part = await kv.get(key + ".part." + i, "arrayBuffer");
+    if (!part) throw new Error("A chunk of " + key + " is missing.");
+    out.set(new Uint8Array(part), off);
+    off += part.byteLength;
+  }
+  return out.buffer;
+}
+
+export async function deleteValueChunks(kv, key) {
+  const metaRaw = await kv.get(key + ".meta");
+  await kv.delete(key).catch(() => {});
+  if (!metaRaw) return;
+  try {
+    const meta = JSON.parse(metaRaw);
+    for (let i = 0; i < meta.chunks; i++) await kv.delete(key + ".part." + i).catch(() => {});
+  } catch {}
+  await kv.delete(key + ".meta").catch(() => {});
+}
+
 export function limits(env, authorized = false) {
   // Authorized uploads must not be capped by MAX_UPLOAD_BYTES, which is bound
   // to 1 MB for everyone in the Pages project.
