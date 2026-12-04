@@ -29,7 +29,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 5;
+  const VERSION = 6;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -338,6 +338,38 @@
     panel.style.right = "auto"; panel.style.bottom = "auto";
   }
 
+  function crossGamePopup() {
+    const KEY = "mw-crossgame-popup";
+    let seen = "";
+    try { seen = localStorage.getItem(KEY) || ""; } catch {}
+    if (seen === "v" + VERSION) return;
+    if (document.getElementById("mwWarn")) return;
+
+    // pop over the whole panel, not the page, so it cannot hide behind the game
+    const box = el("div", {
+      position: "absolute", inset: "0", zIndex: "5",
+      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+      gap: "12px", padding: "18px", textAlign: "center",
+      background: "rgba(12,12,15,.96)", borderRadius: "16px",
+    }, { id: "mwWarn" });
+    const title = el("div", { fontSize: "15px", fontWeight: "800", color: "#ff8a7a" }, { textContent: "Read before you install" });
+    const text = el("div", { fontSize: "12px", lineHeight: "1.55", opacity: ".92" }, {
+      textContent: "This workshop lists mods for BOTH games. A mod tagged for the other one may not work here, and nothing here checks it for you. Mods run with the same power as the game and can change your save. Only install code from people you trust.",
+    });
+    const btn = el("button", {
+      minHeight: "44px", padding: "0 18px", border: "0", borderRadius: "10px",
+      background: "#e2401f", color: "#fff", font: "800 13px system-ui, sans-serif", cursor: "pointer",
+    }, { type: "button", textContent: "I understand" });
+    btn.onclick = () => {
+      try { localStorage.setItem(KEY, "v" + VERSION); } catch {}
+      box.remove();
+    };
+    box.appendChild(title);
+    box.appendChild(text);
+    box.appendChild(btn);
+    panel.appendChild(box);
+  }
+
   function togglePanel(force) {
     const open = force === undefined ? panel.style.display === "none" : force;
     if (!open) { panel.style.display = "none"; return; }
@@ -347,6 +379,7 @@
     if (S.view === "detail" && S.currentId) renderDetail(S.currentId);
     else if (!S.mods && !S.loading && !S.error) loadIndex();
     else renderList();
+    crossGamePopup();
   }
 
   async function loadIndex() {
