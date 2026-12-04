@@ -24,12 +24,13 @@
   const UNCONFIGURED = /REPLACE-WITH-YOUR-PAGES-DOMAIN/.test(INDEX_URL) || !/^https:\/\//i.test(INDEX_URL);
 
   const PANEL_W = 310;
+  const PANEL_H = 520; // fixed so the panel does not grow with the mod list
   const FAB_SIZE = 48;
   const FAB_GAP = 10;
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 9;
+  const VERSION = 10;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -197,7 +198,7 @@
     } catch { return null; }
   };
   const savePos = () => {
-    if (!fab) return;
+    if (!fab || fab.style.display === "none") return;
     const r = fab.getBoundingClientRect();
     try { localStorage.setItem(POS_KEY, JSON.stringify({ left: r.left, top: r.top })); } catch {}
   };
@@ -263,7 +264,7 @@
 
     panel = el("div", {
       position: "fixed", zIndex: 2147483000, right: "14px", bottom: "148px",
-      width: PANEL_W + "px", maxHeight: "78vh", overflow: "hidden",
+      width: PANEL_W + "px", height: PANEL_H + "px", maxHeight: "78vh", overflow: "hidden",
       display: "none", flexDirection: "column",
       background: "#1b1b1fee", backdropFilter: "blur(2px)", color: "#fff",
       borderRadius: "12px", boxShadow: "0 4px 20px rgba(0,0,0,.55)",
@@ -296,7 +297,7 @@
     header.appendChild(panelTitle);
     header.appendChild(closeBtn);
 
-    panelBody = el("div", { flex: "1", overflowY: "auto", padding: "8px 10px" }, { id: "mwBody" });
+    panelBody = el("div", { flex: "1", minHeight: "0", overflowY: "auto", padding: "8px 10px" }, { id: "mwBody" });
     panel.appendChild(header);
     panel.appendChild(panelBody);
     document.body.appendChild(panel);
@@ -345,7 +346,9 @@
   }
 
   function positionPanel(fabLeft, fabTop) {
-    const panelH = panel.offsetHeight || 400;
+    // the panel is fixed height now; a hidden element reports 0, so fall back
+    // to the configured height, capped the same way the CSS caps it
+    const panelH = Math.min(PANEL_H, Math.round(innerHeight * 0.78));
     let top = fabTop - panelH - FAB_GAP;
     if (top < 4) top = fabTop + FAB_SIZE + FAB_GAP;
     if (top + panelH > innerHeight - 4) top = Math.max(4, innerHeight - panelH - 4);
@@ -388,9 +391,16 @@
 
   function togglePanel(force) {
     const open = force === undefined ? panel.style.display === "none" : force;
-    if (!open) { panel.style.display = "none"; return; }
+    if (!open) {
+      panel.style.display = "none";
+      if (fab) fab.style.display = "";
+      return;
+    }
+    // read the button's spot before hiding it, then keep it out of the way
+    // until the workshop is closed again
+    const r = fab ? fab.getBoundingClientRect() : { left: innerWidth - 70, top: innerHeight - 130 };
     panel.style.display = "flex";
-    const r = fab.getBoundingClientRect();
+    if (fab) fab.style.display = "none";
     positionPanel(r.left, r.top);
     if (S.view === "detail" && S.currentId) renderDetail(S.currentId);
     else if (!S.mods && !S.loading && !S.error) loadIndex();
