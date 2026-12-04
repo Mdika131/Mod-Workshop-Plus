@@ -106,8 +106,9 @@ export async function putValueChunks(kv, key, value) {
 }
 
 export async function getValueChunks(kv, key) {
-  const metaRaw = await kv.get(key + ".meta");
-  if (!metaRaw) return kv.get(key); // older, single-value entry
+  const metaObj = await kv.get(key + ".meta");
+  if (!metaObj) return kv.get(key); // older, single-value entry
+  const metaRaw = typeof metaObj === "string" ? metaObj : await metaObj.text();
   const meta = JSON.parse(metaRaw);
   const out = new Uint8Array(meta.size);
   let off = 0;
@@ -121,10 +122,11 @@ export async function getValueChunks(kv, key) {
 }
 
 export async function deleteValueChunks(kv, key) {
-  const metaRaw = await kv.get(key + ".meta");
+  const metaObj = await kv.get(key + ".meta");
   await kv.delete(key).catch(() => {});
-  if (!metaRaw) return;
+  if (!metaObj) return;
   try {
+    const metaRaw = typeof metaObj === "string" ? metaObj : await metaObj.text();
     const meta = JSON.parse(metaRaw);
     for (let i = 0; i < meta.chunks; i++) await kv.delete(key + ".part." + i).catch(() => {});
   } catch {}
@@ -346,9 +348,11 @@ function r2like(kv) {
         : new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
   return {
     async put(key, value) { await kv.put(key, toBytes(value)); },
-    async get(key) {
+    async get(key, type) {
       const v = await kv.get(key, "arrayBuffer");
       if (v == null) return null;
+      // chunk readers ask for raw bytes; everything else uses .text()
+      if (type === "arrayBuffer") return v;
       return { body: v, httpMetadata: {}, async text() { return new TextDecoder().decode(v); } };
     },
     async delete(key) { await kv.delete(key); },
