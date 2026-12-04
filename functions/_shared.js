@@ -393,6 +393,15 @@ export function store(env) {
  * can tell the player a newer workshop is available the next time they load. */
 export const WORKSHOP_VERSION = 13;
 
+/* Older entries can hold a bare number (2) or no version at all. Normalizing
+ * on read fixes what every consumer sees, and the next index write persists
+ * it. Unknown objects are passed through untouched. */
+function normalizeMod(mod) {
+  if (!mod || typeof mod !== "object") return mod;
+  const v = validateVersion(mod.version);
+  return v.ok ? { ...mod, version: v.version } : mod;
+}
+
 export async function readIndex(env) {
   const obj = await store(env).get("index.json");
   if (!obj) return { version: 1, meta: { workshopVersion: WORKSHOP_VERSION, updatedAt: "" }, mods: [] };
@@ -406,7 +415,7 @@ export async function readIndex(env) {
     return {
       version: 1,
       meta: { workshopVersion: WORKSHOP_VERSION, updatedAt: String(meta.updatedAt || "") },
-      mods: data.mods,
+      mods: data.mods.map(normalizeMod),
     };
   } catch {
     return { version: 1, meta: { workshopVersion: WORKSHOP_VERSION, updatedAt: "" }, mods: [] };
