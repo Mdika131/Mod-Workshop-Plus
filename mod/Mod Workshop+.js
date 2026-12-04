@@ -29,7 +29,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 7;
+  const VERSION = 8;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -307,15 +307,26 @@
       togglePanel();
     });
 
-    let dragging = false, offX = 0, offY = 0;
+    /* A finger tap always moves a pixel or two. Every tiny move used to set
+     * the dragged flag, so the click was swallowed and the panel never opened
+     * on phones. Only treat it as a drag after a real movement. */
+    const DRAG_SLOP = 8;
+    let dragging = false, offX = 0, offY = 0, startX = 0, startY = 0;
     fab.addEventListener("pointerdown", (e) => {
       dragging = true; fab.dataset.dragged = "0"; fab.style.cursor = "grabbing";
       const r = fab.getBoundingClientRect();
-      offX = e.clientX - r.left; offY = e.clientY - r.top;
-      fab.setPointerCapture(e.pointerId);
+      startX = e.clientX; startY = e.clientY;
+      offX = startX - r.left; offY = startY - r.top;
+      // touch already has implicit capture; asking for it on iOS can eat click
+      if (e.pointerType !== "touch") {
+        try { fab.setPointerCapture(e.pointerId); } catch {}
+      }
     });
     fab.addEventListener("pointermove", (e) => {
       if (!dragging) return;
+      if (fab.dataset.dragged !== "1" &&
+          Math.abs(e.clientX - startX) < DRAG_SLOP &&
+          Math.abs(e.clientY - startY) < DRAG_SLOP) return;
       fab.dataset.dragged = "1";
       const x = e.clientX - offX, y = e.clientY - offY;
       const left = Math.max(4, Math.min(innerWidth - FAB_SIZE - 4, x));
@@ -324,8 +335,13 @@
       fab.style.right = "auto"; fab.style.bottom = "auto";
       if (panel.style.display !== "none") positionPanel(left, top);
     });
-    fab.addEventListener("pointerup", () => { dragging = false; fab.style.cursor = "grab"; savePos(); });
-    fab.addEventListener("pointercancel", () => { dragging = false; fab.style.cursor = "grab"; savePos(); });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false; fab.style.cursor = "grab";
+      if (fab.dataset.dragged === "1") savePos();
+    };
+    fab.addEventListener("pointerup", endDrag);
+    fab.addEventListener("pointercancel", endDrag);
   }
 
   function positionPanel(fabLeft, fabTop) {

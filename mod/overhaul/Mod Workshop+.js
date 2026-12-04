@@ -41,7 +41,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 7;
+  const VERSION = 8;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];
@@ -127,8 +127,8 @@
       const text = await res.text();
       if (!text.trim()) throw new Error("the new file is empty");
       const name = selfSourceName;
-      api().remove(selfSourceId);
-      const id = api().addFile(name, addPayload(text));
+      await api().remove(selfSourceId);
+      const id = await api().addFile(name, addPayload(text));
       if (!id) throw new Error("the game refused to store the new file");
       api().toggle(id, true);
       tell("Workshop updated", "Mod Workshop+ v" + published + " is running.");
@@ -160,11 +160,11 @@
   async function applyUpdate(rec, fresh) {
     if (!api() || !api().addFile) throw new Error("this build has no Custom Mod Sources screen");
     const old = api().list().find((m) => m && (m.id === rec.srcId || m.name === rec.name));
-    if (old) api().remove(old.id);
+    if (old) await api().remove(old.id);
     const res = await fetch(fresh.file, { cache: "no-store" });
     if (!res.ok) throw new Error("the file answered with " + res.status + ".");
     const text = await res.text();
-    const id = api().addFile(fresh.name, addPayload(text));
+    const id = await api().addFile(fresh.name, addPayload(text));
     if (!id) throw new Error("the game could not store the new file");
     api().toggle(id, true);
     return { srcId: id };
@@ -328,15 +328,26 @@
       togglePanel();
     });
 
-    let dragging = false, offX = 0, offY = 0;
+    /* A finger tap always moves a pixel or two. Every tiny move used to set
+     * the dragged flag, so the click was swallowed and the panel never opened
+     * on phones. Only treat it as a drag after a real movement. */
+    const DRAG_SLOP = 8;
+    let dragging = false, offX = 0, offY = 0, startX = 0, startY = 0;
     fab.addEventListener("pointerdown", (e) => {
       dragging = true; fab.dataset.dragged = "0"; fab.style.cursor = "grabbing";
       const r = fab.getBoundingClientRect();
-      offX = e.clientX - r.left; offY = e.clientY - r.top;
-      fab.setPointerCapture(e.pointerId);
+      startX = e.clientX; startY = e.clientY;
+      offX = startX - r.left; offY = startY - r.top;
+      // touch already has implicit capture; asking for it on iOS can eat click
+      if (e.pointerType !== "touch") {
+        try { fab.setPointerCapture(e.pointerId); } catch {}
+      }
     });
     fab.addEventListener("pointermove", (e) => {
       if (!dragging) return;
+      if (fab.dataset.dragged !== "1" &&
+          Math.abs(e.clientX - startX) < DRAG_SLOP &&
+          Math.abs(e.clientY - startY) < DRAG_SLOP) return;
       fab.dataset.dragged = "1";
       const x = e.clientX - offX, y = e.clientY - offY;
       const left = Math.max(4, Math.min(innerWidth - FAB_SIZE - 4, x));
@@ -345,8 +356,13 @@
       fab.style.right = "auto"; fab.style.bottom = "auto";
       if (panel.style.display !== "none") positionPanel(left, top);
     });
-    fab.addEventListener("pointerup", () => { dragging = false; fab.style.cursor = "grab"; savePos(); });
-    fab.addEventListener("pointercancel", () => { dragging = false; fab.style.cursor = "grab"; savePos(); });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false; fab.style.cursor = "grab";
+      if (fab.dataset.dragged === "1") savePos();
+    };
+    fab.addEventListener("pointerup", endDrag);
+    fab.addEventListener("pointercancel", endDrag);
     return true;
   }
 
@@ -618,7 +634,7 @@
       if (!res.ok) throw new Error("The file answered with " + res.status + ".");
       const text = await res.text();
       if (!text.trim()) throw new Error("That file is empty.");
-      const id = api().addFile(m.name, addPayload(text));
+      const id = await api().addFile(m.name, addPayload(text));
       if (!id) return flash("The game could not store that mod. Storage may be full.");
       api().toggle(id, true);
       renderDetail(m.id);
@@ -630,11 +646,11 @@
     }
   }
 
-  function remove(m) {
+  async function remove(m) {
     const on = installedFor(m);
     if (!on) return flash("That mod is not on this device.");
     try {
-      api().remove(on.id);
+      await api().remove(on.id);
       renderDetail(m.id);
       flash("Removed. Anything it already changed stays until you reload the game.");
     } catch (e) {
@@ -675,12 +691,21 @@
   // registered at the top level, the way the game's example mod does it
   const selfMod = {
     on() {
-      if (!document.body) return false;
       window.MOD_WORKSHOP = API;
       if (window.MW_STORE) window.MW_STORE.boot();
-      buildUI();
-      loadIndex();
-      console.log("[mw-fab] panel up, index at " + INDEX_URL);
+      // Some WebViews register mods before <body> exists. Do not return false
+      // there: the loader would never try again and the button would never
+      // appear. Wait for the document instead.
+      const start = () => {
+        buildUI();
+        loadIndex();
+        console.log("[mw-fab] panel up, index at " + INDEX_URL);
+      };
+      if (!document.body && document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", start, { once: true });
+      } else {
+        start();
+      }
       return true;
     },
     off() {
