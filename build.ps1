@@ -21,12 +21,10 @@ New-Item -ItemType Directory -Path $dist | Out-Null
 # the static site
 Copy-Item (Join-Path $root "src\site\*") $dist -Recurse -Force
 
-# the in-game panels, published next to the site so players can reach them.
-# Renamed here on purpose: a file name with a space and a "+" is awkward to
-# paste into the game's "From a URL" box.
-Copy-Item (Join-Path $root "mod\Mod Workshop+.js") (Join-Path $dist "mod-workshop-plus.js") -Force
-# the Overhaul panel bundles its storage backend first: IndexedDB + Blobs so
-# large mods can be installed in game
+# the in-game panel, published next to the site so players can reach it.
+# renamed here on purpose: a file name with a space and a "+" is awkward to
+# paste into the game's "From a URL" box. The classic panel is retired with
+# its game and is no longer built.
 $overhaulJs = [System.IO.File]::ReadAllText((Join-Path $root "mod\overhaul\mw-store.js")) + "`n" +
   [System.IO.File]::ReadAllText((Join-Path $root "mod\overhaul\Mod Workshop+.js"))
 [System.IO.File]::WriteAllText((Join-Path $dist "mod-workshop-overhaul.js"), $overhaulJs)
@@ -42,10 +40,6 @@ Copy-Item (Join-Path $root "README.md") (Join-Path $dist "README.md") -Force
 # raw JavaScript. The Overhaul build only takes a mod as a device file, and
 # this is the simplest way to get it onto the device.
 $headers = @"
-/mod-workshop-plus.js
-  Content-Disposition: attachment; filename="mod-workshop-plus.js"
-  X-Content-Type-Options: nosniff
-  Cache-Control: public, max-age=0, must-revalidate
 /mod-workshop-overhaul.js
   Content-Disposition: attachment; filename="mod-workshop-overhaul.js"
   X-Content-Type-Options: nosniff

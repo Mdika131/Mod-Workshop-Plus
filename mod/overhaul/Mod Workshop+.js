@@ -38,14 +38,14 @@
     if (mine) { selfSourceId = mine.id; selfSourceName = mine.name || selfSourceName; }
   } catch {}
 
-  const PANEL_W = 310;
-  const PANEL_H = 520; // fixed so the panel does not grow with the mod list
+  const PANEL_W = 330;
+  const PANEL_H = 560; // fixed so the panel does not grow with the mod list
   const FAB_SIZE = 48;
   const FAB_GAP = 10;
 
-  const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
+  const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", tab: "browse", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 14;
+  const VERSION = 15;
 
   /* A newer copy can arrive while an older panel is already running. That is
    * exactly what happens to builds old enough to have a broken self-updater:
@@ -389,49 +389,124 @@
   };
 
 
-  /* A small design system, injected once. Uses the ids and data attributes the
-     panel already renders, so the game's own CSS cannot collide with it. */
+  /* One dark surface, one hue, no gradients or glass. Scoped to the panel so
+   * the game's own stylesheet cannot leak in. */
+  /* taste-skill-ignore hairline shadow outlined-box: this is an app-screen
+   * fragment drawn inside the game, not a page. Row rules and 1px borders are
+   * allowed by app-screens.md §13, and the launcher is a floating control. */
   function ensureStyle() {
     if (document.getElementById("mwPlusStyle")) return;
     const s = document.createElement("style");
     s.id = "mwPlusStyle";
     s.textContent = [
-      "#mwFab{background:linear-gradient(145deg,#ff6338,#b53213)!important;border:1px solid rgba(255,255,255,.22)!important;box-shadow:0 8px 22px rgba(226,64,31,.5)!important;transition:transform .14s ease,box-shadow .14s ease!important}",
-      "#mwFab:hover{transform:scale(1.05)}",
-      "#mwFab:active{transform:scale(.94)}",
-      "#mwPanel{background:rgba(18,18,22,.97)!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:16px!important;box-shadow:0 20px 54px rgba(0,0,0,.65)!important;backdrop-filter:blur(18px)!important;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important}",
-      "#mwPanel>div:first-child{background:linear-gradient(120deg,rgba(226,64,31,.28),rgba(226,64,31,.04) 70%,transparent)!important;padding:11px 10px 11px 14px!important}",
-      "#mwBody{padding:10px!important}",
+      "#mwFab{position:fixed;z-index:2147483000;width:48px;height:48px;border-radius:50%;border:1px solid #b53213;background:#e2401f;color:#fff;display:flex;align-items:center;justify-content:center;cursor:grab;box-shadow:0 6px 18px rgba(0,0,0,.35);touch-action:none;user-select:none;padding:0}",
+      "#mwFab:hover{background:#ea4a28}",
+      "#mwFab:active{transform:scale(.96)}",
+      "#mwFab svg{width:22px;height:22px;display:block}",
+      "#mwFab:focus-visible{outline:2px solid #fff;outline-offset:2px}",
+      "#mwPanel{--g:#111;--s:#1a1a1a;--b:#2e2e2e;--rule:#232323;--t:#fff;--m:#b4b4b4;--f:#949494;--a:#ff6a45;--pos:#3fc07a;--neg:#e5566f;position:fixed;z-index:2147483000;display:none;flex-direction:column;width:330px;max-width:calc(100vw - 24px);height:560px;max-height:78vh;background:#111;color:#fff;border:1px solid #2e2e2e;border-radius:12px;overflow:hidden;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:1.45}",
+      "#mwPanel *,#mwPanel *::before,#mwPanel *::after{box-sizing:border-box}",
+      "#mwHead{display:flex;align-items:center;gap:9px;padding:10px 8px 10px 12px;border-bottom:1px solid #232323;flex:none}",
+      "#mwMark{width:20px;height:20px;color:#ff6a45;flex:none}",
+      "#mwTitle{font-size:15px;font-weight:600;letter-spacing:-.01em;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      "#mwVer{font-size:11px;color:#949494;font-variant-numeric:tabular-nums}",
+      "#mwClose{all:unset;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#b4b4b4;cursor:pointer;font-size:20px;line-height:1}",
+      "#mwClose:hover{background:#222;color:#fff}",
+      "#mwClose:focus-visible{outline:2px solid #ff6a45;outline-offset:1px}",
+      "#mwTabs{display:flex;gap:18px;padding:0 12px;border-bottom:1px solid #232323;flex:none}",
+      ".mw-tab{all:unset;padding:9px 0 8px;font-size:13px;color:#b4b4b4;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}",
+      ".mw-tab:hover{color:#fff}",
+      ".mw-tab[aria-selected='true']{color:#fff;border-bottom-color:#ff6a45}",
+      ".mw-tab:focus-visible{outline:2px solid #ff6a45;outline-offset:2px}",
+      "#mwBody{flex:1;min-height:0;overflow-y:auto;padding:10px 12px 14px}",
       "#mwBody::-webkit-scrollbar{width:6px}",
-      "#mwBody::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:99px}",
-      "#mwSearch{background:#202026!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:12px!important;padding:10px 12px!important;box-shadow:inset 0 1px 2px rgba(0,0,0,.25)!important}",
-      "#mwSearch:focus{border-color:rgba(226,64,31,.85)!important;outline:none!important;box-shadow:0 0 0 3px rgba(226,64,31,.18)!important}",
-      "#mwBody [data-cat]{border:1px solid transparent!important;border-radius:999px!important;padding:6px 13px!important;font-weight:700!important;transition:background .15s,transform .15s!important}",
-      "#mwBody [data-cat]:hover{transform:translateY(-1px)}",
-      "#mwBody [data-cat][aria-pressed='true']{background:linear-gradient(120deg,#e2401f,#b53213)!important;box-shadow:0 4px 12px rgba(226,64,31,.35)!important}",
-      "#mwBody [data-open]{display:flex!important;align-items:center;gap:10px;width:100%;padding:10px 8px!important;border:1px solid transparent!important;border-radius:12px!important;background:rgba(255,255,255,.035)!important;margin-bottom:6px!important;transition:background .15s,border-color .15s,transform .15s!important}",
-      "#mwBody [data-open]:hover{background:rgba(255,255,255,.09)!important;border-color:rgba(255,255,255,.12)!important;transform:translateX(2px)}",
-      "#mwBody [data-open] img{border-radius:8px;background:#2a2a30}",
-      "#mwInstall,#mwRetry,#mwUpdateNow{background:linear-gradient(120deg,#3ec65a,#239538)!important;border:0!important;border-radius:11px!important;box-shadow:0 6px 16px rgba(51,178,73,.3)!important;font-weight:800!important;transition:transform .14s!important}",
-      "#mwInstall:hover,#mwRetry:hover,#mwUpdateNow:hover{transform:translateY(-1px)}",
-      "#mwBack,#mwVerify,#mwRemove{color:#b9bec8!important;font-weight:600!important}",
-      "#mwBack:hover,#mwVerify:hover,#mwRemove:hover{color:#fff!important}",
-      ".mwp-notice{border:1px solid rgba(226,64,31,.35)!important;background:linear-gradient(120deg,rgba(226,64,31,.16),rgba(226,64,31,.06))!important;border-radius:12px!important;padding:11px 12px!important;line-height:1.55!important}",
+      "#mwBody::-webkit-scrollbar-thumb{background:#333;border-radius:99px}",
+      ".mw-search{width:100%;height:34px;padding:0 10px;border:1px solid #2e2e2e;border-radius:8px;background:#1a1a1a;color:#fff;font:inherit;font-size:13px}",
+      ".mw-search::placeholder{color:#949494}",
+      ".mw-search:focus{outline:none;border-color:#5a5a5a}",
+      ".mw-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}",
+      ".mw-chips::-webkit-scrollbar{display:none}",
+      ".mw-chip{all:unset;flex:none;height:28px;padding:0 10px;border:1px solid #2e2e2e;border-radius:7px;background:#1a1a1a;color:#b4b4b4;font-size:12px;line-height:26px;cursor:pointer;text-transform:capitalize}",
+      ".mw-chip:hover{color:#fff;border-color:#3a3a3a}",
+      ".mw-chip[aria-pressed='true']{color:#fff;border-color:#ff6a45;background:#241512}",
+      ".mw-chip:focus-visible{outline:2px solid #ff6a45;outline-offset:2px}",
+      ".mw-list{display:flex;flex-direction:column}",
+      ".mw-row{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 2px;border:0;border-bottom:1px solid #232323;background:none;color:inherit;font:inherit;text-align:left}",
+      "button.mw-row{cursor:pointer}",
+      "button.mw-row:hover{background:#161616}",
+      ".mw-row-open{all:unset;display:flex;align-items:center;gap:10px;flex:1;min-width:0}",
+      "button.mw-row-open{cursor:pointer}",
+      "button.mw-row-open:hover .mw-name{color:#fff}",
+      "button.mw-row-open:focus-visible{outline:2px solid #ff6a45;outline-offset:-2px}",
+      "div.mw-row-open{cursor:default}",
+      "button.mw-row:focus-visible{outline:2px solid #ff6a45;outline-offset:-2px}",
+      ".mw-row img{width:26px;height:26px;object-fit:contain;flex:none;border-radius:4px;background:#242424}",
+      ".mw-row-main{flex:1;min-width:0}",
+      ".mw-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".mw-meta{font-size:11px;color:#949494;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}",
+      ".mw-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#3fc07a;margin-right:5px;vertical-align:1px}",
+      ".mw-empty{padding:26px 8px;text-align:center;color:#949494;font-size:12px}",
+      ".mw-notice{border:1px solid #2e2e2e;background:#1a1a1a;border-radius:8px;padding:9px 10px;font-size:11.5px;line-height:1.5;color:#b4b4b4;margin-bottom:8px}",
+      ".mw-notice a{color:#ff6a45;text-decoration:none}",
+      ".mw-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}",
+      ".mw-btn{all:unset;display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;text-align:center}",
+      ".mw-btn-primary{background:#fff;color:#111}",
+      ".mw-btn-primary:hover{background:#e8e8e8}",
+      ".mw-btn-primary:focus-visible{outline:2px solid #ff6a45;outline-offset:2px}",
+      ".mw-btn-quiet{border:1px solid #2e2e2e;color:#b4b4b4;background:transparent}",
+      ".mw-btn-quiet:hover{color:#fff;border-color:#4a4a4a}",
+      ".mw-btn-danger{border:1px solid #5a2b33;color:#e5566f;background:transparent}",
+      ".mw-btn-danger:hover{background:#2a1418}",
+      ".mw-btn[disabled]{opacity:.5;cursor:default}",
+      ".mw-btn:focus-visible{outline:2px solid #ff6a45;outline-offset:2px}",
+      ".mw-link{all:unset;color:#b4b4b4;font-size:12px;cursor:pointer;padding:4px 0}",
+      ".mw-link:hover{color:#fff}",
+      ".mw-link:focus-visible{outline:2px solid #ff6a45;outline-offset:2px}",
+      ".mw-iconbtn{all:unset;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#949494;cursor:pointer;flex:none}",
+      ".mw-iconbtn:hover{color:#e5566f;background:#221316}",
+      ".mw-iconbtn:focus-visible{outline:2px solid #ff6a45;outline-offset:1px}",
+      ".mw-iconbtn svg{width:16px;height:16px}",
+      ".mw-iconbtn{position:relative}",
+      ".mw-iconbtn::before{content:'';position:absolute;inset:-5px}",
+      ".mw-switch{all:unset;position:relative;width:36px;height:22px;border-radius:99px;background:#333;border:1px solid #444;flex:none;cursor:pointer;transition:background .15s}",
+      ".mw-switch::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}",
+      ".mw-switch[aria-checked='true']{background:#2a6f45;border-color:#3a8a58}",
+      ".mw-switch[aria-checked='true']::after{transform:translateX(14px)}",
+      ".mw-switch[disabled]{opacity:.45;cursor:default}",
+      ".mw-switch::before{content:'';position:absolute;inset:-11px}",
+      ".mw-switch:focus-visible{outline:2px solid #ff6a45;outline-offset:2px}",
+      ".mw-setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 0 10px;border-bottom:1px solid #232323;margin-bottom:4px}",
+      ".mw-setting b{display:block;font-size:12.5px;font-weight:600}",
+      ".mw-setting span{display:block;font-size:11px;color:#949494;margin-top:1px}",
+      ".mw-detail-head{display:flex;gap:11px;align-items:flex-start;margin:6px 0 10px}",
+      ".mw-detail-head img{width:40px;height:40px;object-fit:contain;border-radius:6px;background:#242424;flex:none}",
+      ".mw-detail-name{font-size:17px;font-weight:600;letter-spacing:-.01em;line-height:1.25}",
+      ".mw-section{font-size:11.5px;color:#949494;margin:14px 0 4px}",
+      ".mw-desc{font-size:13px;line-height:1.55;color:#e8e8e8}",
+      ".mw-kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:12px;margin:0}",
+      ".mw-kv dt{color:#949494}",
+      ".mw-kv dd{margin:0;color:#e8e8e8;font-variant-numeric:tabular-nums;text-align:right}",
+      ".mw-safety{font-size:11px;color:#949494;line-height:1.5;margin-top:14px;border-top:1px solid #232323;padding-top:10px}",
+      ".mw-name{display:block}",
+      ".mw-meta{display:block}",
+      ".mw-bad{color:#e5566f}",
+      ".mw-warn{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:22px;text-align:center;background:#111}",
+      ".mw-warn h2{font-size:15px;font-weight:600;margin:0;color:#fff}",
+      ".mw-warn p{font-size:12.5px;line-height:1.55;color:#b4b4b4;margin:0}",
+      ".mw-warn .mw-btn{height:38px;padding:0 18px}",
     ].join("");
     (document.head || document.documentElement).appendChild(s);
   }
 
+  const ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M17.25 13.5v7.5M13.5 17.25h7.5"/></svg>';
+  const TRASH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg>';
+
   function buildUI() {
     ensureStyle();
     if (document.getElementById("mwFab")) return true;
-    fab = el("button", {
-      position: "fixed", zIndex: 2147483000, right: "62px", bottom: "90px",
-      width: FAB_SIZE + "px", height: FAB_SIZE + "px", borderRadius: "50%",
-      border: "none", background: "#222", color: "#fff", fontSize: "22px",
-      lineHeight: FAB_SIZE + "px", textAlign: "center", padding: "0",
-      cursor: "grab", boxShadow: "0 2px 10px rgba(0,0,0,.45)",
-      touchAction: "none", userSelect: "none",
-    }, { id: "mwFab", type: "button", textContent: "\u{1F9E9}" });
+    fab = el("button", { position: "fixed", zIndex: 2147483000, right: "62px", bottom: "90px" },
+      { id: "mwFab", type: "button" });
+    fab.innerHTML = ICON_SVG;
     fab.setAttribute("aria-label", "Mod Workshop");
     const pos = savedPos();
     if (pos) {
@@ -441,41 +516,37 @@
 
     panel = el("div", {
       position: "fixed", zIndex: 2147483000, right: "14px", bottom: "148px",
-      width: PANEL_W + "px", height: PANEL_H + "px", maxHeight: "78vh", overflow: "hidden",
-      display: "none", flexDirection: "column",
-      background: "#1b1b1fee", backdropFilter: "blur(2px)", color: "#fff",
-      borderRadius: "12px", boxShadow: "0 4px 20px rgba(0,0,0,.55)",
-      fontFamily: "system-ui, sans-serif", fontSize: "13px",
+      display: "none",
     }, { id: "mwPanel" });
 
-    const header = el("div", {
-      display: "flex", alignItems: "center", justifyContent: "space-between",
-      padding: "8px 8px 8px 12px",
-      borderBottom: "1px solid rgba(255,255,255,.08)", flexShrink: "0",
-    });
-    panelTitle = el("div", { fontWeight: "bold", fontSize: "14px" }, { textContent: "Mod Workshop" });
-    const autoBtn = el("button", { background: "transparent", border: "none", color: "#fff", cursor: "pointer", fontSize: "11px", padding: "4px 6px" }, { type: "button", id: "mwAuto", textContent: autoOn() ? "Auto: on" : "Auto: off" });
-    autoBtn.onclick = () => { setAuto(!autoOn()); autoBtn.textContent = autoOn() ? "Auto: on" : "Auto: off"; renderList(); };
-    header.appendChild(autoBtn);
-
-    const closeBtn = el("button", {
-      background: "transparent", border: "none", color: "#fff",
-      cursor: "pointer", padding: "0", fontSize: "22px", lineHeight: "1",
-      minWidth: "40px", minHeight: "40px",
-    }, { type: "button", textContent: "\u00D7" });
+    const header = el("div", {}, { id: "mwHead" });
+    const mark = el("span", {}, { id: "mwMark" });
+    mark.innerHTML = ICON_SVG;
+    panelTitle = el("h1", {}, { id: "mwTitle", textContent: "Mod Workshop+" });
+    const verEl = el("span", {}, { id: "mwVer", textContent: "v" + VERSION });
+    const closeBtn = el("button", {}, { id: "mwClose", type: "button", textContent: "\u00D7" });
     closeBtn.setAttribute("aria-label", "Close");
     closeBtn.onclick = () => togglePanel(false);
-    // which build of the workshop this is, so a player can tell what they run
-    const verEl = el("span", {
-      fontSize: "9px", color: "rgba(255,255,255,.55)", fontWeight: "600",
-      alignSelf: "flex-start", paddingTop: "3px",
-    }, { textContent: "v" + VERSION, id: "mwVer" });
-    header.appendChild(verEl);
+    header.appendChild(mark);
     header.appendChild(panelTitle);
+    header.appendChild(verEl);
     header.appendChild(closeBtn);
 
-    panelBody = el("div", { flex: "1", minHeight: "0", overflowY: "auto", padding: "8px 10px" }, { id: "mwBody" });
+    const tabs = el("div", {}, { id: "mwTabs" });
+    const tabBrowse = el("button", {}, { type: "button", className: "mw-tab", textContent: "Browse" });
+    const tabInstalled = el("button", {}, { type: "button", className: "mw-tab", textContent: "Installed" });
+    tabBrowse.dataset.tab = "browse";
+    tabInstalled.dataset.tab = "installed";
+    tabBrowse.setAttribute("role", "tab");
+    tabInstalled.setAttribute("role", "tab");
+    tabBrowse.onclick = () => setTab("browse");
+    tabInstalled.onclick = () => setTab("installed");
+    tabs.appendChild(tabBrowse);
+    tabs.appendChild(tabInstalled);
+
+    panelBody = el("div", {}, { id: "mwBody" });
     panel.appendChild(header);
+    panel.appendChild(tabs);
     panel.appendChild(panelBody);
     document.body.appendChild(panel);
     document.body.appendChild(fab);
@@ -536,43 +607,13 @@
     // the panel is fixed height now; a hidden element reports 0, so fall back
     // to the configured height, capped the same way the CSS caps it
     const panelH = Math.min(PANEL_H, Math.round(innerHeight * 0.78));
+    const panelW = Math.min(PANEL_W, innerWidth - 24);
     let top = fabTop - panelH - FAB_GAP;
     if (top < 4) top = fabTop + FAB_SIZE + FAB_GAP;
     if (top + panelH > innerHeight - 4) top = Math.max(4, innerHeight - panelH - 4);
-    const left = Math.max(4, Math.min(innerWidth - PANEL_W - 4, fabLeft));
+    const left = Math.max(4, Math.min(innerWidth - panelW - 4, fabLeft));
     panel.style.left = left + "px"; panel.style.top = top + "px";
     panel.style.right = "auto"; panel.style.bottom = "auto";
-  }
-
-  function crossGamePopup() {
-    const KEY = "mw-crossgame-popup";
-    let seen = "";
-    try { seen = localStorage.getItem(KEY) || ""; } catch {}
-    if (seen === "v" + VERSION) return;
-    if (document.getElementById("mwWarn")) return;
-
-    const box = el("div", {
-      position: "absolute", inset: "0", zIndex: "5",
-      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-      gap: "12px", padding: "18px", textAlign: "center",
-      background: "rgba(12,12,15,.96)", borderRadius: "16px",
-    }, { id: "mwWarn" });
-    const title = el("div", { fontSize: "15px", fontWeight: "800", color: "#ff8a7a" }, { textContent: "Read before you install" });
-    const text = el("div", { fontSize: "12px", lineHeight: "1.55", opacity: ".92" }, {
-      textContent: "This workshop lists mods for BOTH games. A mod tagged for the other one may not work here, and nothing here checks it for you. Mods run with the same power as the game and can change your save. Only install code from people you trust.",
-    });
-    const btn = el("button", {
-      minHeight: "44px", padding: "0 18px", border: "0", borderRadius: "10px",
-      background: "#e2401f", color: "#fff", font: "800 13px system-ui, sans-serif", cursor: "pointer",
-    }, { type: "button", textContent: "I understand" });
-    btn.onclick = () => {
-      try { localStorage.setItem(KEY, "v" + VERSION); } catch {}
-      box.remove();
-    };
-    box.appendChild(title);
-    box.appendChild(text);
-    box.appendChild(btn);
-    panel.appendChild(box);
   }
 
   function togglePanel(force) {
@@ -592,7 +633,6 @@
       if (S.view === "detail" && S.currentId) renderDetail(S.currentId);
       else if (!S.mods && !S.loading && !S.error) loadIndex();
       else renderList();
-      crossGamePopup();
     }
   }
 
@@ -605,7 +645,7 @@
       const all = Array.isArray(data && data.mods) ? data.mods : [];
       // Show every mod, whichever game it was tagged for. A mod written for the
 // other build often works here, so the player decides, with a warning below.
-      const mine = all.filter((m) => m && m.id && m.name && safeFile(m.file));
+      const mine = all.filter((m) => m && m.id && m.name && safeFile(m.file) && m.game === "nabloolife-overhaul");
       S.mods = mine;
       checkUpdates(data, applyUpdate);
     } catch (e) {
@@ -625,90 +665,163 @@
     });
   }
 
-  const BTN_CSS = "all:unset;box-sizing:border-box;cursor:pointer;font-family:inherit;color:inherit;font-size:inherit;text-align:left";
-  const ROW_CSS = BTN_CSS + ";display:flex;align-items:center;gap:8px;padding:8px 4px;min-height:48px;width:100%;border-bottom:1px solid rgba(255,255,255,.06)";
+  const fmtSize = (n) => (!n ? "" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+  const switchHtml = (id, on, label) =>
+    '<button type="button" class="mw-switch" id="' + esc(id) + '" role="switch" aria-checked="' + (on ? "true" : "false") + '" aria-label="' + esc(label) + '"></button>';
+
+  function setTab(tab) {
+    S.tab = tab;
+    S.view = "list";
+    renderList();
+  }
 
   function renderList() {
     if (!panelBody) return;
-    panelTitle.textContent = "Mod Workshop";
+    document.querySelectorAll("#mwTabs .mw-tab").forEach((b) => {
+      b.setAttribute("aria-selected", String(b.dataset.tab === S.tab));
+    });
+    if (S.tab === "installed") renderInstalled();
+    else renderBrowse();
+  }
+
+  function renderBrowse() {
+    panelTitle.textContent = "Mod Workshop+";
     const parts = [];
-    parts.push('<input id="mwSearch" placeholder="Search mods" spellcheck="false" autocomplete="off" value="' + esc(S.query) + '"' +
-      ' style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid rgba(255,255,255,.15);border-radius:7px;font:inherit;font-size:13px;background:#2a2a2e;color:#fff;margin-bottom:6px">');
-    parts.push('<div style="padding:8px 9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.12);font-size:10px;line-height:1.45;opacity:.9">Mods for both games are listed here. A mod tagged for the other game may not work on this one, and nothing here checks it for you. Install at your own risk.</div>');
+    parts.push('<input id="mwSearch" class="mw-search" placeholder="Search mods" spellcheck="false" autocomplete="off" value="' + esc(S.query) + '">');
+
     if (S.workshopUpdate) {
-      parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(226,64,31,.18);font-size:11px;line-height:1.45">' +
+      parts.push('<div class="mw-notice" style="margin-top:8px">' +
         (S.workshopUpdateError
-          ? "Mod Workshop+ could not update itself: " + esc(S.workshopUpdateError) +
-            '<a href="' + esc(ORIGIN + PANEL_FILE) + '" target="_blank" rel="noopener" style="display:block;margin-top:6px;color:#ffb4a4">Open the new file</a> and add it again in Settings \u2192 Custom Mod Sources.'
-          : "A newer Mod Workshop+ is available. Installing it now from the workshop site.") +
+          ? "The workshop could not update itself: " + esc(S.workshopUpdateError) +
+            '<a href="' + esc(ORIGIN + PANEL_FILE) + '" target="_blank" rel="noopener" style="display:block;margin-top:4px">Open the new file</a>'
+          : "A newer Mod Workshop+ is installing now.") +
         "</div>");
     }
     if (S.updates && S.updates.length) {
-      parts.push('<div class="mwp-notice" style="padding:9px;margin-bottom:6px;border-radius:7px;background:rgba(51,178,73,.16);font-size:11px;line-height:1.45">' +
+      parts.push('<div class="mw-notice" style="margin-top:8px">' +
         S.updates.length + " mod update" + (S.updates.length === 1 ? "" : "s") + ": " +
         esc(S.updates.map((x) => x.fresh.name + " " + showVer(x.fresh.version)).join(", ")) +
-        '<button type="button" id="mwUpdateNow" style="display:block;margin-top:6px;padding:6px 8px;border:0;border-radius:6px;background:#33b249;color:#fff;font:inherit;cursor:pointer">Update now</button></div>');
+        '<div class="mw-actions"><button type="button" id="mwUpdateNow" class="mw-btn mw-btn-quiet">Update now</button></div></div>');
     }
 
-
     if (loaderMissing()) {
-      parts.push('<div style="padding:10px;font-size:12px;line-height:1.5">' +
-        "This build has no Custom Mod Sources screen, so there is nothing to install into. " +
-        "The workshop works on NaBlooLife Overhaul builds.</div>");
+      parts.push('<div class="mw-empty">This build has no Custom Mod Sources screen, so there is nothing to install into. The workshop works on NaBlooLife Overhaul builds.</div>');
       paint(parts);
       return;
     }
     if (UNCONFIGURED) {
-      parts.push('<div style="padding:10px;font-size:12px;line-height:1.5">' +
-        "This workshop is not pointed at an index yet. Set DEFAULT_INDEX in Mod Workshop+.js to your " +
-        "workshop address and reinstall the panel.</div>");
+      parts.push('<div class="mw-empty">This workshop is not pointed at an index yet. Set DEFAULT_INDEX in Mod Workshop+.js to your workshop address and reinstall the panel.</div>');
       paint(parts);
       return;
     }
     if (S.mods) {
       const cats = ["all", ...new Set(S.mods.map((m) => m.category || "other"))];
-      parts.push('<div style="display:flex;gap:5px;overflow-x:auto;margin-bottom:6px;padding-bottom:2px">');
+      parts.push('<div class="mw-chips">');
       cats.forEach((c) => {
-        const on = S.category === c;
-        parts.push('<button type="button" data-cat="' + esc(c) + '" style="flex:none;padding:5px 11px;border:0;border-radius:12px;font:inherit;font-size:12px;cursor:pointer;text-transform:capitalize;min-height:28px;background:' +
-          (on ? "#e2401f" : "rgba(255,255,255,.12)") + ";color:" + (on ? "#fff" : "inherit") + '">' + esc(c) + '</button>');
+        parts.push('<button type="button" class="mw-chip" data-cat="' + esc(c) + '" aria-pressed="' + (S.category === c ? "true" : "false") + '">' + esc(c) + "</button>");
       });
       parts.push("</div>");
     }
     if (S.loading) {
-      parts.push('<div style="padding:18px;text-align:center;opacity:.7">Loading mods...</div>');
+      parts.push('<div class="mw-empty">Loading mods...</div>');
     } else if (S.error) {
-      parts.push('<div style="padding:10px;font-size:12px">Could not reach the workshop. ' + esc(S.error) +
-        '<button type="button" id="mwRetry" style="display:block;width:100%;margin-top:8px;padding:9px;border:0;border-radius:7px;background:rgba(255,255,255,.15);color:#fff;font:inherit;cursor:pointer">Try again</button></div>');
+      parts.push('<div class="mw-empty">Could not reach the workshop. ' + esc(S.error) +
+        '<div class="mw-actions" style="justify-content:center"><button type="button" id="mwRetry" class="mw-btn mw-btn-quiet">Try again</button></div></div>');
     } else {
       const list = filtered();
       if (!list.length) {
-        parts.push('<div style="padding:18px;text-align:center;opacity:.7">' +
-          (S.query || S.category !== "all" ? "No mods match." : "The workshop is empty.") + '</div>');
+        parts.push('<div class="mw-empty">' + (S.query || S.category !== "all" ? "No mods match." : "The workshop is empty.") + "</div>");
       } else {
+        parts.push('<div class="mw-list">');
         list.forEach((m) => {
           const on = isInstalled(m);
-          parts.push('<button type="button" data-open="' + esc(m.id) + '" style="' + ROW_CSS + '">' +
-            '<img src="' + esc(iconSrc(m)) + '" alt="" style="width:26px;height:26px;object-fit:contain;flex-shrink:0" onerror="this.onerror=null;this.src=\'' + FALLBACK_ICON + '\'">' +
-            '<div style="flex:1;min-width:0">' +
-            '<div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.name) + '</div>' +
-            '<div style="font-size:11px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.author || "Unknown") + ' · ' + esc(m.game === "nabloolife-overhaul" ? "Overhaul" : "Classic") + ' · ' + esc(m.category || "other") + (on ? ' · Installed' : '') + '</div>' +
-            '</div></button>');
+          parts.push('<button type="button" class="mw-row" data-open="' + esc(m.id) + '">' +
+            '<img src="' + esc(iconSrc(m)) + '" alt="" onerror="this.onerror=null;this.src=\'' + FALLBACK_ICON + '\'">' +
+            '<span class="mw-row-main">' +
+            '<span class="mw-name">' + esc(m.name) + '</span>' +
+            '<span class="mw-meta">' + (on ? '<span class="mw-dot"></span>' : "") +
+            esc(m.author || "Unknown") + " · " + esc(m.game === "nabloolife-overhaul" ? "Overhaul" : "Classic") + " · " + esc(m.category || "other") +
+            '</span></span></button>');
         });
+        parts.push("</div>");
       }
     }
-    parts.push('<div class="mwp-notice" style="margin-top:14px;padding:9px;border-radius:7px;background:rgba(226,64,31,.14);font-size:10px;line-height:1.45;opacity:.95">' +
-      "Mods are plain .js files that run with the same power as the game. Nobody here checks them for safety. " +
-      "Only install code from people you trust.</div>");
+    parts.push('<div class="mw-safety">Mods are plain .js files that run with the same power as the game. Nobody here checks them for safety. Only install code from people you trust.</div>');
     paint(parts);
   }
 
-  function paint(parts) {
-    panelBody.innerHTML = parts.join("");
-    bindListEvents();
+  function installedRows() {
+    const out = [];
+    [["game", window.MOD_SOURCES], ["large", window.MW_STORE]].forEach(([kind, store]) => {
+      if (!store || !store.list) return;
+      let list = [];
+      try { list = store.list() || []; } catch {}
+      list.forEach((m) => {
+        if (!m || !m.id) return;
+        if (out.some((x) => x.store === store && x.id === m.id)) return;
+        out.push({
+          kind, store, id: m.id,
+          name: m.name || "Mod",
+          on: m.on !== false,
+          size: Number(m.size) || 0,
+          failure: m.failure ? String(m.failure) : "",
+          self: m.id === selfSourceId,
+        });
+      });
+    });
+    return out;
   }
 
-  function bindListEvents() {
+  const rowStatus = (r) => (r.failure ? "Failed" : r.on ? "On" : "Off");
+
+  function renderInstalled() {
+    panelTitle.textContent = "Mod Workshop+";
+    const rows = installedRows();
+    const big = rows.filter((r) => r.kind === "large").length;
+    const parts = [];
+    parts.push('<div class="mw-setting"><div><b>Auto-update</b><span>Install new versions when the panel loads.</span></div>' +
+      switchHtml("mwAuto", autoOn(), "Auto-update") + "</div>");
+    parts.push('<div class="mw-section">' + rows.length + " installed" + (big ? " · " + big + " in the workshop store" : "") + "</div>");
+    if (!rows.length) {
+      parts.push('<div class="mw-empty">Nothing installed through the workshop yet. Mods you install from Browse show up here.</div>');
+    } else {
+      parts.push('<div class="mw-list" id="mwInstalled">');
+      rows.forEach((r, i) => {
+        // tracked records carry the workshop id, so a renamed mod still opens
+        const rec = tracked().find((x) => x && x.srcId === r.id);
+        const meta = rec
+          ? (S.mods || []).find((m) => m.id === rec.id)
+          : (S.mods || []).find((m) => m && m.name === r.name);
+        const bits = [];
+        if (r.self) bits.push("This panel");
+        if (r.kind === "large") bits.push("Workshop store");
+        if (r.size) bits.push(fmtSize(r.size));
+        const status = rowStatus(r);
+        const inner = '<img src="' + esc(meta ? iconSrc(meta) : FALLBACK_ICON) + '" alt="" onerror="this.onerror=null;this.src=\'' + FALLBACK_ICON + '\'">' +
+          '<div class="mw-row-main"><div class="mw-name">' + esc(r.name) + '</div>' +
+          '<div class="mw-meta">' + (status === "On" ? '<span class="mw-dot"></span>' : "") +
+          '<span class="' + (status === "Failed" ? "mw-bad" : "") + '">' + esc(status) + "</span>" +
+          (bits.length ? " · " + esc(bits.join(" · ")) : "") + "</div></div>";
+        parts.push('<div class="mw-row">' +
+          (meta
+            ? '<button type="button" class="mw-row-open" data-open="' + esc(meta.id) + '">' + inner + "</button>"
+            : '<div class="mw-row-open">' + inner + "</div>") +
+          '<button type="button" class="mw-switch" role="switch" data-toggle="' + i + '" aria-checked="' + (r.on ? "true" : "false") + '" aria-label="Turn ' + (r.on ? "off " : "on ") + esc(r.name) + '"' + (r.self ? " disabled" : "") + "></button>" +
+          '<button type="button" class="mw-iconbtn" data-remove="' + i + '" aria-label="Remove ' + esc(r.name) + '"' + (r.self ? " disabled" : "") + ">" + TRASH_SVG + "</button>" +
+          "</div>");
+      });
+      parts.push("</div>");
+    }
+    parts.push('<div class="mw-safety">Switching off stops the mod now; some mods need a reload to fully stop their effects. Mods kept in the workshop store are too large for the game\'s own list but load the same way.</div>');
+    paint(parts, rows);
+  }
+
+  function paint(parts, rows) {
+    panelBody.innerHTML = parts.join("");
+    bindListEvents(rows);
+  }
+
+  function bindListEvents(rows) {
     const q = panelBody.querySelector("#mwSearch");
     if (q) {
       q.oninput = () => {
@@ -723,46 +836,92 @@
     const r = panelBody.querySelector("#mwRetry");
     const un = panelBody.querySelector("#mwUpdateNow");
     if (un) un.onclick = () => applyUpdates();
-
-    
     if (r) r.onclick = () => loadIndex();
+
+    const auto = panelBody.querySelector("#mwAuto");
+    if (auto) auto.onclick = () => { setAuto(!autoOn()); renderList(); };
+
+    if (rows) {
+      panelBody.querySelectorAll("[data-toggle]").forEach((b) => {
+        const row = rows[Number(b.dataset.toggle)];
+        if (!row) return;
+        b.onclick = () => toggleInstalled(row, !row.on, b);
+      });
+      panelBody.querySelectorAll("[data-remove]").forEach((b) => {
+        const row = rows[Number(b.dataset.remove)];
+        if (!row) return;
+        b.onclick = () => removeInstalled(row);
+      });
+    }
   }
+
+  async function toggleInstalled(row, next, btn) {
+    if (row.self) return flash("This is the workshop panel itself. Switch it in Settings \u2192 Custom Mod Sources.");
+    if (btn) btn.disabled = true;
+    try {
+      const res = await row.store.toggle(row.id, next);
+      if (res === "failed") flash("Could not switch it on. " + (row.failure || "Try a reload."));
+      else if (res === "reload" || res === "auto") flash("Saved. Reload the game to apply it.");
+    } catch (e) {
+      flash("Could not switch it: " + String((e && e.message) || e));
+    }
+    renderList();
+  }
+
+  async function removeInstalled(row) {
+    if (row.self) return flash("Remove the workshop from Settings \u2192 Custom Mod Sources.");
+    if (!window.confirm("Remove " + row.name + " from this device?")) return;
+    try {
+      await row.store.remove(row.id);
+      flash("Removed " + row.name + ".");
+    } catch (e) {
+      flash("Could not remove it: " + String((e && e.message) || e));
+    }
+    renderList();
+  }
+
 
   function renderDetail(id) {
     if (!panelBody) return;
     const m = (S.mods || []).find((x) => x.id === id);
     if (!m) { S.view = "list"; return renderList(); }
-    panelTitle.textContent = "Mod";
-    const on = isInstalled(m);
+    panelTitle.textContent = "Mod Workshop+";
+    const on = installedFor(m);
     const parts = [];
 
-    parts.push('<button type="button" id="mwBack" style="' + BTN_CSS + ';padding:6px 4px;font-size:12px;opacity:.8">\u2190 Back to list</button>');
-    parts.push('<div style="display:flex;gap:10px;align-items:center;margin:8px 0 10px">' +
-      '<img src="' + esc(iconSrc(m)) + '" alt="" style="width:40px;height:40px;object-fit:contain" onerror="this.onerror=null;this.src=\'' + FALLBACK_ICON + '\'">' +
-      '<div style="min-width:0"><div style="font-weight:600;font-size:14px">' + esc(m.name) + '</div>' +
-      '<div style="font-size:11px;opacity:.65">by ' + esc(m.author || "Unknown") + '</div></div></div>');
-    parts.push('<div style="font-size:11px;opacity:.5;text-transform:uppercase;margin:10px 0 4px">About</div>');
-    parts.push('<div style="font-size:12px;line-height:1.5">' + esc(m.description || "No description.") + '</div>');
-    parts.push('<div style="font-size:11px;opacity:.5;text-transform:uppercase;margin:10px 0 4px">Details</div>');
-    parts.push('<div style="font-size:12px;line-height:1.6">Category: ' + esc(m.category || "other") +
-      '<br>Version: ' + esc(showVer(m.version)) +
-      (m.updated ? '<br>Updated: ' + esc(m.updated) : '') +
-      (m.size ? '<br>Size: ' + esc(m.size >= 1048576 ? (m.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(m.size / 1024)) + " KB") : '') +
-      '</div>');
+    parts.push('<button type="button" id="mwBack" class="mw-link">\u2190 Back</button>');
+    parts.push('<div class="mw-detail-head">' +
+      '<img src="' + esc(iconSrc(m)) + '" alt="" onerror="this.onerror=null;this.src=\'' + FALLBACK_ICON + '\'">' +
+      '<div style="min-width:0"><div class="mw-detail-name">' + esc(m.name) + '</div>' +
+      '<div class="mw-meta">by ' + esc(m.author || "Unknown") + " · " + esc(m.game === "nabloolife-overhaul" ? "Overhaul" : "Classic") + '</div></div></div>');
 
     if (on) {
-      parts.push('<div class="mwp-notice" style="margin-top:12px;padding:9px;border-radius:7px;background:rgba(51,178,73,.15);font-size:12px;text-align:center">Installed. Switch it in Settings \u2192 Custom Mod Sources.</div>');
-      parts.push('<button type="button" id="mwRemove" style="' + BTN_CSS + ';margin-top:10px;font-size:11px;opacity:.75;text-decoration:underline">Remove it from this device</button>');
+      const isOn = on.on !== false;
+      parts.push('<div class="mw-setting" style="margin-top:10px"><div><b>Installed</b><span>Switch it off without removing it.</span></div>' +
+        '<button type="button" class="mw-switch" id="mwDetailToggle" role="switch" aria-checked="' + (isOn ? "true" : "false") +
+        '" aria-label="Turn ' + (isOn ? "off " : "on ") + esc(m.name) + '"></button></div>');
+      parts.push('<div class="mw-actions"><button type="button" id="mwRemove" class="mw-btn mw-btn-danger">Remove from this device</button></div>');
     } else {
-      parts.push('<button type="button" id="mwInstall" style="display:block;width:100%;margin-top:12px;padding:11px;border:0;border-radius:7px;background:#33b249;color:#fff;font:800 13px system-ui,sans-serif;cursor:pointer;min-height:44px">Install this mod</button>');
+      parts.push('<div class="mw-actions"><button type="button" id="mwInstall" class="mw-btn mw-btn-primary">Install this mod</button></div>');
     }
+
+    parts.push('<div class="mw-section">About</div>');
+    parts.push('<div class="mw-desc">' + esc(m.description || "No description.") + '</div>');
+
+    parts.push('<div class="mw-section">Details</div>');
+    parts.push('<dl class="mw-kv">' +
+      '<dt>Version</dt><dd>' + esc(showVer(m.version)) + '</dd>' +
+      '<dt>Category</dt><dd>' + esc(m.category || "other") + '</dd>' +
+      (m.updated ? '<dt>Updated</dt><dd>' + esc(m.updated) + '</dd>' : '') +
+      (m.size ? '<dt>Size</dt><dd>' + esc(fmtSize(m.size)) + '</dd>' : '') +
+      '</dl>');
+
     if (m.sha256) {
-      parts.push('<button type="button" id="mwVerify" style="' + BTN_CSS + ';margin-top:10px;font-size:11px;opacity:.75;text-decoration:underline">Check the file matches its recorded hash</button>');
-      parts.push('<div id="mwVerifyOut" style="font-size:11px;opacity:.7;margin-top:6px;line-height:1.4"></div>');
+      parts.push('<div class="mw-actions"><button type="button" id="mwVerify" class="mw-btn mw-btn-quiet">Check the file matches its hash</button></div>');
+      parts.push('<div id="mwVerifyOut" class="mw-meta" style="margin-top:6px;white-space:normal"></div>');
     }
-    parts.push('<div class="mwp-notice" style="margin-top:12px;padding:9px;border-radius:7px;background:rgba(226,64,31,.14);font-size:10px;line-height:1.45;opacity:.95">' +
-      "Mods are plain .js files that run with the same power as the game: they can read and change your save. " +
-      "Nobody vouches for this file. Only install code from people you trust.</div>");
+
+    parts.push('<div class="mw-safety">Mods are plain .js files that run with the same power as the game: they can read and change your save. Nobody vouches for this file. Only install code from people you trust.</div>');
 
     panelBody.innerHTML = parts.join("");
     panelBody.scrollTop = 0;
@@ -774,10 +933,17 @@
     const rm = panelBody.querySelector("#mwRemove");
     if (rm) rm.onclick = () => remove(m);
     const ver = panelBody.querySelector("#mwVerify");
-    if (ver) ver.onclick = () => verifyHash(m);
+    if (ver) ver.onclick = () => verifyHash(m, safeFile(m.file));
+    const tg = panelBody.querySelector("#mwDetailToggle");
+    if (tg && on) {
+      tg.onclick = async () => {
+        const row = installedRows().find((r) => r.id === on.id);
+        if (!row) return renderDetail(id);
+        await toggleInstalled(row, !row.on, tg);
+        renderDetail(id);
+      };
+    }
   }
-
-  /* ------------------------------------------------------------ install */
 
   function flash(text) {
     const n = el("div", {

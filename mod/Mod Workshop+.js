@@ -30,7 +30,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 14;
+  const VERSION = 15;
   const AUTO_KEY = "mw-auto-update";
   const TRACK_KEY = "mw-tracked-v2";
   S.updates = [];

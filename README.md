@@ -41,22 +41,20 @@ strategy") discovers it next to `wrangler.jsonc`. The build copies it into `dist
 4. Approving copies it to `mods/<id>.js` and writes the index entry. The game panel and the browse
    page both read that index, so a mod becomes installable the moment it is approved.
 
-## Two games, one index
+## One game
 
-NaBlooLife and NaBlooLife Overhaul take mods through different APIs, so their
-mods are not interchangeable. One index serves both: every entry carries
-`game` (`nabloolife-classic` or `nabloolife-overhaul`), the creators pick it on
-the submit form, and each panel only offers its own game's mods. Entries without
-the field are from before this existed and count as classic.
+The workshop is for NaBlooLife Overhaul. The classic game was shut down, so its
+panel is no longer built and classic mods are no longer accepted for new
+uploads. Existing entries keep their `game` field; the Overhaul panel only
+offers Overhaul mods.
 
-| | classic | Overhaul |
-|---|---|---|
-| Panel file | `mod-workshop-plus.js` | `mod-workshop-overhaul.js` |
-| How the player adds the panel | Mod Loader → From a URL | open `…/mod-workshop-overhaul.js` in a browser (it downloads itself), then Settings → Custom Mod Sources → pick the file |
-| How a mod is installed | the game's `FL_MODS_USER.add` | the game's own file store, `MOD_SOURCES.addFile` |
-| The Overhaul build has no "install from URL" any more, so the panel cannot hand it a link. It fetches the mod's text from the workshop and registers it in the game's own source list, which is the same thing picking the file by hand does. | | |
+| | Overhaul |
+|---|---|
+| Panel file | `mod-workshop-overhaul.js` |
+| How the player adds the panel | open `…/mod-workshop-overhaul.js` in a browser (it downloads itself), then Settings → Custom Mod Sources → pick the file |
+| How a mod is installed | the game's own store, `MOD_SOURCES.addFile`, or the workshop's IndexedDB store for files over 1 MB |
 
-Both panel URLs send `Content-Disposition: attachment`, so opening one in a
+The panel URL sends `Content-Disposition: attachment`, so opening it in a
 browser saves the file rather than displaying it as text. That is only about how
 a browser treats the link: `<script src>` and `fetch()` ignore the header, which
 is how the game itself and the panel load those files.
@@ -126,9 +124,8 @@ You need a Cloudflare account. Nothing here is paid, and nothing asks for a card
    - `MAX_UPLOAD_BYTES`, `ICON_MAX_BYTES` — optional, 1 MB and 512 KB by default.
 5. **Point the mod at the index.** Open `Mod Workshop+.js`, set `DEFAULT_INDEX` to
    `https://<your-pages-domain>/api/mods`, run `.\build.ps1`, redeploy.
-6. **Tell players.** In the game: Mod Loader → Install → From a URL, paste
-   `https://<your-pages-domain>/mod-workshop-plus.js`. After a reload the puzzle-tile button opens
-   the workshop.
+6. **Tell players.** Open `https://<your-pages-domain>/mod-workshop-overhaul.js` in a browser
+   (it downloads itself), then add it in Settings → Custom Mod Sources and switch it on.
 
 Local testing: `npm install` then `npm run dev` runs the whole thing on `localhost:8788` with KV
 emulated, uploads and moderation included. Writes propagate in about a minute on real KV

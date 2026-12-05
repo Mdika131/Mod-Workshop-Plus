@@ -448,7 +448,7 @@ export function store(env) {
 
 /* meta.workshopVersion is what the in-game panels compare against, so they
  * can tell the player a newer workshop is available the next time they load. */
-export const WORKSHOP_VERSION = 14;
+export const WORKSHOP_VERSION = 15;
 
 /* Older entries can hold a bare number (2) or no version at all. Normalizing
  * on read fixes what every consumer sees, and the next index write persists

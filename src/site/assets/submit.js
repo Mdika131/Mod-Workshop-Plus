@@ -41,6 +41,14 @@
       .map((l) => l.replace(/^\s*[-*•]\s*/, "").trim())
       .filter(Boolean);
 
+  /* Versions are stored as v1.0.0. Number("v1.0.0") is NaN and a typed
+   * "1.0.0" lacks the v, so show one shape in the preview. */
+  const showVer = (v) => {
+    const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([a-z0-9.-]+))?$/i.exec(String(v == null ? "" : v).trim());
+    if (!m) return String(v || "v1.0.0");
+    return "v" + [m[1], m[2] || "0", m[3] || "0"].join(".") + (m[4] ? "-" + m[4] : "");
+  };
+
   function localProblems() {
     const out = [];
     if (!picked) out.push("Pick a .js file from your device.");
@@ -75,7 +83,7 @@
         name: $("f-update-name").value.trim() || $("found-mod").dataset.mod || "unchanged",
         description: $("f-desc").value.trim() || "kept from the published mod",
         category: $("f-update-cat").value || "unchanged",
-        version: $("f-version").value.trim() || "bumped automatically",
+        version: $("f-version").value.trim() ? showVer($("f-version").value.trim()) : "bumped automatically",
         changes: changelogLines(),
       }
       : {
@@ -85,7 +93,7 @@
         description: $("f-desc").value.trim(),
         category: $("f-cat").value,
         game: $("f-game").value,
-        version: $("f-version").value.trim() || "1.0.0",
+        version: showVer($("f-version").value.trim() || "1.0.0"),
         changes: changelogLines(),
         file: "/mods/" + slug($("f-name").value) + ".js",
         size: picked ? picked.size : 0,
