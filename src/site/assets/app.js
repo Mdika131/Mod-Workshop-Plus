@@ -12,7 +12,12 @@
 
   const state = { mods: [], loading: false, error: null, q: "", cat: "all", view: "cards" };
   const VIEW_KEY = "mw-browse-view";
-  try { state.view = localStorage.getItem(VIEW_KEY) === "rows" ? "rows" : "cards"; } catch {}
+  try {
+    const asked = new URLSearchParams(location.search).get("view");
+    state.view = asked === "rows" || asked === "cards"
+      ? asked
+      : (localStorage.getItem(VIEW_KEY) === "rows" ? "rows" : "cards");
+  } catch {}
 
   const ENT = { "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "#39" };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&" + ENT[c] + ";");
