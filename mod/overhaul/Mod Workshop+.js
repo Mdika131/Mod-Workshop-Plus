@@ -45,7 +45,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", tab: "browse", currentId: null, instQuery: "", offline: false };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 18;
+  const VERSION = 19;
 
   /* A newer copy can arrive while an older panel is already running. That is
    * exactly what happens to builds old enough to have a broken self-updater:
@@ -363,6 +363,18 @@
   /* The player's own spot wins over the default. Saved on release, not on
    * every move, and clamped so a smaller screen cannot strand the button. */
   const POS_KEY = "mw-fab-position";
+  const ICON_KEY = "mw-fab-hidden";
+  const iconEnabled = () => {
+    try { return localStorage.getItem(ICON_KEY) !== "1"; } catch { return true; }
+  };
+  const setIconEnabled = (on) => {
+    try { localStorage.setItem(ICON_KEY, on ? "0" : "1"); } catch {}
+    applyIcon();
+  };
+  const applyIcon = () => {
+    if (!fab) return;
+    fab.style.display = (open_ || !iconEnabled()) ? "none" : "";
+  };
   const savedPos = () => {
     try {
       const p = JSON.parse(localStorage.getItem(POS_KEY) || "null");
@@ -558,6 +570,7 @@
     panel.appendChild(panelBody);
     document.body.appendChild(panel);
     document.body.appendChild(fab);
+    applyIcon();
 
     fab.addEventListener("click", () => {
       if (fab.dataset.dragged === "1") { fab.dataset.dragged = "0"; return; }
@@ -634,7 +647,7 @@
     // read the button's spot before hiding it: a hidden element has no rect
     const r = open && fab ? fab.getBoundingClientRect() : null;
     panel.style.display = open ? "flex" : "none";
-    if (fab) fab.style.display = open ? "none" : "";
+    applyIcon();
     if (open) {
       if (r) positionPanel(r.left, r.top);
       else positionPanel(innerWidth - 70, innerHeight - 130);
@@ -646,6 +659,80 @@
       fab.focus({ preventScroll: true });
     }
   }
+
+  /* ------------------------------------------------------- main menu row */
+  /* The game's Mods section is ordered 1 Verified Mods, 2 Content Packs,
+   * 3 Custom Mod Sources. This is 4, and it is re-inserted whenever the
+   * menu is rebuilt, the same way the other mod screens do it. */
+  function hookMenu() {
+    if (window.__mwMenuHooked) return;
+    if (typeof openMainMenu !== "function" || typeof sList === "undefined" || !sList) return;
+    if (!window.MOD_SWITCH || typeof MOD_SWITCH.menuRow !== "function") return;
+    const orig = openMainMenu;
+    openMainMenu = function () {
+      const r = orig.apply(this, arguments);
+      try {
+        MOD_SWITCH.menuRow("mwRow", 4, "Mod Workshop+", "Open the workshop or hide the floating button", () => {
+          if (window.__mwMenu) window.__mwMenu.openMenu();
+        });
+      } catch {}
+      return r;
+    };
+    window.__mwMenuHooked = true;
+  }
+
+  function openWorkshopMenu() {
+    if (typeof sList === "undefined" || !sList) return;
+    try { if (typeof play === "function") play("choice"); } catch {}
+    try {
+      sTitle.textContent = "MOD WORKSHOP+";
+      sSub.style.display = "none";
+      sBack.innerHTML = typeof BACK_ICON !== "undefined" ? BACK_ICON : "&larr;";
+      sBack.onclick = () => { if (typeof openMainMenu === "function") openMainMenu(); };
+    } catch {}
+
+    const on = iconEnabled();
+    sList.innerHTML =
+      '<div class="mm-foot" style="padding:8px 14px;text-align:left">Open the workshop, or keep its button off the game screen.</div>' +
+      '<div class="sec">Workshop</div>' +
+      '<div class="row" id="mwSetIcon"><img src="ui/gear.png"><div class="t"><b>Floating button</b>' +
+      '<span id="mwIconState">' + (on ? "Shown on the game screen" : "Hidden; open the workshop here") + "</span></div>" +
+      '<input id="mwIconCheck" type="checkbox" ' + (on ? "checked" : "") +
+      ' style="width:22px;height:22px;margin-right:10px;accent-color:#e2401f"></div>' +
+      '<div class="row" id="mwOpenPanel"><img src="ui/gear.png"><div class="t"><b>Open Mod Workshop+</b>' +
+      "<span>Browse and manage mods without the floating button</span></div>" +
+      (typeof CHEV !== "undefined" ? CHEV : "") + "</div>";
+
+    const row = document.getElementById("mwSetIcon");
+    const chk = document.getElementById("mwIconCheck");
+    const state = document.getElementById("mwIconState");
+    const sync = () => {
+      if (!chk || !state) return;
+      chk.checked = iconEnabled();
+      state.textContent = chk.checked ? "Shown on the game screen" : "Hidden; open the workshop here";
+    };
+    if (row && chk) {
+      row.onclick = (e) => {
+        if (e.target === chk) return;
+        setIconEnabled(!iconEnabled());
+        sync();
+      };
+      chk.onclick = (e) => e.stopPropagation();
+      chk.onchange = () => {
+        setIconEnabled(chk.checked);
+        sync();
+      };
+    }
+    const open = document.getElementById("mwOpenPanel");
+    if (open) open.onclick = () => { if (window.MOD_WORKSHOP) window.MOD_WORKSHOP.open(); };
+  }
+
+  window.__mwMenu = {
+    openMenu: openWorkshopMenu,
+    openPanel: () => { if (window.MOD_WORKSHOP) window.MOD_WORKSHOP.open(); },
+    iconEnabled,
+    setIconEnabled,
+  };
 
   const INDEX_CACHE = "mw-index-cache-v1";
 
@@ -1117,6 +1204,7 @@
     on() {
       window.MOD_WORKSHOP = API;
       if (window.MW_STORE) window.MW_STORE.boot();
+      try { hookMenu(); } catch {}
       // Some WebViews register mods before <body> exists. Do not return false
       // there: the loader would never try again and the button would never
       // appear. Wait for the document instead.
