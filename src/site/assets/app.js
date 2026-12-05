@@ -1,14 +1,14 @@
 /* Browse page. Reads /api/mods-web for full data with version/changelog.
- * The in-game panel reads /api/mods which only has game-required fields. */
+ * The in-game panel reads /api/mods which only has game-required fields.
+ * The workshop is for NaBlooLife Overhaul; classic was shut down. */
 (() => {
   "use strict";
 
   const INDEX_URL = "api/mods-web";
   const $ = (id) => document.getElementById(id);
-  const PLACEHOLDER = "assets/placeholder.svg";
   const FALLBACK_ICON =
     "data:image/svg+xml;utf8," +
-    encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="8" fill="#242429"/><path d="M12 18h12M18 12v12" stroke="#9aa0a8" stroke-width="2" stroke-linecap="round"/></svg>');
+    encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="8" fill="#242424"/><path d="M12 18h12M18 12v12" stroke="#949494" stroke-width="2" stroke-linecap="round"/></svg>');
 
   const state = { mods: [], loading: false, error: null, q: "", cat: "all" };
 
@@ -26,6 +26,18 @@
   };
   const safeSrc = safeHref;
 
+  const ver = (v) => {
+    const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([a-z0-9.-]+))?$/i.exec(String(v == null ? "" : v).trim());
+    if (!m) return String(v || "v1.0.0");
+    return "v" + [m[1], m[2] || "0", m[3] || "0"].join(".") + (m[4] ? "-" + m[4] : "");
+  };
+  const size = (n) => {
+    if (!n) return "Unknown";
+    if (n >= 1073741824) return (n / 1073741824).toFixed(1) + " GB";
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+    return Math.max(1, Math.round(n / 1024)) + " KB";
+  };
+
   async function load() {
     state.loading = true;
     state.error = null;
@@ -34,20 +46,15 @@
       const res = await fetch(INDEX_URL, { cache: "no-cache" });
       const type = res.headers.get("content-type") || "";
       if (!/json/i.test(type)) {
-        throw new Error(
-          "The workshop backend is not answering. Got " + (type || "no content-type") +
-          " instead of JSON, which means the /api functions are not running on this deployment. " +
-          "Check that the Pages build output directory is \"dist\" and that functions/ is in the repository."
-        );
+        throw new Error("The workshop backend is not answering with JSON. Check that functions/ is deployed with the site.");
       }
       if (!res.ok) throw new Error("The index answered with " + res.status + ".");
       const data = await res.json();
       const mods = Array.isArray(data && data.mods) ? data.mods : [];
-      state.mods = mods.filter((m) => m && m.id && m.name && m.file && safeHref(m.file));
-      const dropped = mods.length - state.mods.length;
-      if (dropped > 0) {
-        console.warn("[workshop] skipped " + dropped + " index entr" + (dropped === 1 ? "y" : "ies") + " without a plain https file link.");
-      }
+      state.mods = mods.filter((m) =>
+        m && m.id && m.name && m.file && safeHref(m.file) &&
+        m.game === "nabloolife-overhaul",
+      );
     } catch (e) {
       state.error = String((e && e.message) || e) || "Could not load the index.";
       state.mods = [];
@@ -72,12 +79,14 @@
 
   function setStatus(text, isError) {
     const el = $("status");
+    if (!el) return;
     el.textContent = text || "";
     el.className = "status" + (isError ? " error" : "");
   }
 
   function renderCats() {
     const box = $("cats");
+    if (!box) return;
     box.innerHTML = "";
     categories().forEach((c) => {
       const b = document.createElement("button");
@@ -87,17 +96,58 @@
       b.setAttribute("aria-pressed", String(state.cat === c));
       b.onclick = () => {
         state.cat = c;
-        render();
+        renderCats();
+        renderList();
       };
       box.appendChild(b);
     });
   }
 
-  const size = (n) => (!n ? "" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
-  const gameLabel = (g) => (g === "nabloolife-overhaul" ? "Overhaul" : "Classic");
-  /* Versions are strings like "v2.5.0". Reading one as a number gives NaN,
-   * which used to silently render every mod as v1. */
-  const ver = (v) => String(v || "v1.0.0").replace(/^v?/, "v");
+  function renderStats() {
+    const creators = new Set(state.mods.map((m) => m.author || "Unknown"));
+    const bytes = state.mods.reduce((sum, m) => sum + (Number(m.size) || 0), 0);
+    const dates = state.mods.map((m) => m.updated).filter(Boolean).sort();
+    if ($("stat-mods")) $("stat-mods").textContent = state.mods.length || "0";
+    if ($("stat-creators")) $("stat-creators").textContent = creators.size || "0";
+    if ($("stat-size")) $("stat-size").textContent = size(bytes);
+    if ($("stat-updated")) $("stat-updated").textContent = dates.length ? dates[dates.length - 1] : "-";
+  }
+
+  function renderList() {
+    const list = $("list");
+    if (!list) return;
+    list.innerHTML = "";
+    const items = filtered();
+    if ($("count")) $("count").textContent = items.length + " of " + state.mods.length;
+    if (state.loading) return setStatus("Loading mods…");
+    if (state.error) return setStatus(state.error, true);
+    setStatus("");
+    if (!items.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = state.mods.length ? "No mods match that search." : "The workshop is empty right now.";
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach((m) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mod";
+      b.innerHTML =
+        '<img src="' + esc(safeSrc(m.icon) || FALLBACK_ICON) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'' + FALLBACK_ICON + '\'">' +
+        '<span class="mod-main">' +
+        '<span class="mod-name">' + esc(m.name) + "</span>" +
+        '<span class="mod-author">by ' + esc(m.author || "Unknown") + "</span>" +
+        "</span>" +
+        '<span class="mod-foot">' +
+        '<span class="mod-ver">' + esc(ver(m.version)) + "</span>" +
+        '<span class="mod-cat">' + esc(m.category || "other") + "</span>" +
+        '<span class="mod-arrow" aria-hidden="true">→</span>' +
+        "</span>";
+      b.onclick = () => { location.hash = encodeURIComponent(m.id); };
+      list.appendChild(b);
+    });
+  }
 
   /* Web-only: the changelog never reaches the game's index, so it is drawn
    * here or nowhere. */
@@ -110,75 +160,33 @@
       box.innerHTML = "";
       return;
     }
-    const items = entries
-      .slice(0, 12)
-      .map((c) => {
-        const list = Array.isArray(c.changes) ? c.changes : [];
-        return (
-          '<li class="cl-entry">' +
-          '<div class="cl-head"><span class="cl-ver">' + esc(ver(c.version)) + "</span>" +
-          (c.date ? '<span class="cl-date">' + esc(c.date) + "</span>" : "") + "</div>" +
-          (list.length ? '<ul class="cl-changes">' + list.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "") +
-          "</li>"
-        );
-      })
-      .join("");
+    const items = entries.slice(0, 12).map((c) => {
+      const list = Array.isArray(c.changes) ? c.changes : [];
+      return (
+        '<li class="cl-entry">' +
+        '<div class="cl-head"><span class="cl-ver">' + esc(ver(c.version)) + "</span>" +
+        (c.date ? '<span class="cl-date">' + esc(c.date) + "</span>" : "") + "</div>" +
+        (list.length ? '<ul class="cl-changes">' + list.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "") +
+        "</li>"
+      );
+    }).join("");
     box.hidden = false;
     box.innerHTML = '<h3 class="cl-title">Changelog</h3><ul class="cl-list">' + items + "</ul>";
   }
 
-  function renderList() {
-    const list = $("list");
-    list.innerHTML = "";
-    const items = filtered();
-    if (state.loading) return setStatus("Loading mods...");
-    if (state.error) return setStatus(state.error, true);
-    if (!state.mods.length) return setStatus("The workshop is empty right now.");
-    if (!items.length) return setStatus("No mods match your search.");
-    setStatus(items.length + " mod" + (items.length === 1 ? "" : "s"));
-    items.forEach((m) => {
-      const li = document.createElement("li");
-      const a = document.createElement("a");
-      a.href = "#" + encodeURIComponent(m.id);
-      const img = document.createElement("img");
-      img.className = "thumb";
-      img.alt = "";
-      img.loading = "lazy";
-      img.src = safeSrc(m.icon) || PLACEHOLDER;
-      img.onerror = () => {
-        img.onerror = null;
-        img.src = FALLBACK_ICON;
-      };
-      const main = document.createElement("span");
-      main.className = "row-main";
-      main.innerHTML =
-        '<span class="row-name">' + esc(m.name) + "</span>" +
-        '<span class="row-sub">' + esc(m.author || "Unknown") + " · " + esc(m.category || "other") +
-        (m.size ? " · " + esc(size(m.size)) : "") + "</span>";
-      a.appendChild(img);
-      a.appendChild(main);
-      if (m.updated) {
-        const b = document.createElement("span");
-        b.className = "badge";
-        b.textContent = gameLabel(m.game) + " · " + ver(m.version) + " · " + m.updated;
-        a.appendChild(b);
-      }
-      li.appendChild(a);
-      list.appendChild(li);
-    });
-  }
-
   function renderDetail(m) {
-    $("list").innerHTML = "";
-    $("cats").innerHTML = "";
-    setStatus("");
+    $("board").hidden = true;
     $("detail").hidden = false;
     document.title = m.name + " · NaBlooLife Mod Workshop+";
+    $("detail-icon").src = safeSrc(m.icon) || FALLBACK_ICON;
+    $("detail-icon").onerror = () => { $("detail-icon").src = FALLBACK_ICON; };
     $("detail-title").textContent = m.name;
     $("detail-author").textContent = "by " + (m.author || "Unknown");
     $("detail-desc").textContent = m.description || "No description.";
-    $("detail-cat").textContent = (m.category || "other") + (m.size ? " · " + size(m.size) : "");
-    $("detail-updated").textContent = gameLabel(m.game) + " · " + ver(m.version) + (m.updated ? " · " + m.updated : "");
+    $("detail-version").textContent = ver(m.version);
+    $("detail-cat").textContent = m.category || "other";
+    $("detail-updated").textContent = m.updated || "-";
+    $("detail-size").textContent = size(m.size);
     renderChangelog(m);
     const link = $("detail-file");
     const href = safeHref(m.file);
@@ -188,32 +196,29 @@
     $("detail-integrity").textContent = m.sha256 ? "Not checked yet." : "No hash recorded for this mod.";
     $("detail-install").onclick = () => copyInstall(m, href);
     $("detail-check").onclick = () => verifyHash(m, href);
+    window.scrollTo(0, 0);
   }
 
   function render() {
-    // a malformed hash (for example "#%") must not stop the list from drawing
     let id = "";
-    try {
-      id = decodeURIComponent((location.hash || "").replace(/^#/, ""));
-    } catch {
-      id = "";
-    }
+    try { id = decodeURIComponent((location.hash || "").replace(/^#/, "")); } catch { id = ""; }
     const mod = state.mods.find((m) => m.id === id);
     if (mod) return renderDetail(mod);
+    $("board").hidden = false;
     $("detail").hidden = true;
     document.title = "NaBlooLife Mod Workshop+";
     renderCats();
+    renderStats();
     renderList();
   }
 
   async function copyInstall(m, href) {
     if (!href) return setStatus("This entry has no usable file link.", true);
-    const text = href;
     try {
-      await navigator.clipboard.writeText(text);
-      setStatus("Link copied. In the game, open Mod Loader, Install, From URL, and paste it.");
+      await navigator.clipboard.writeText(href);
+      setStatus("Link copied. Open the workshop panel in the game and install from Browse.");
     } catch {
-      window.prompt("Copy this link, then use Mod Loader, Install, From URL:", text);
+      window.prompt("Copy this link, then install the file in the game:", href);
     }
   }
 
@@ -223,17 +228,20 @@
       out.textContent = "No hash recorded for this mod, nothing to compare.";
       return;
     }
-    out.textContent = "Fetching the file...";
+    if (!href) {
+      out.textContent = "No usable file link.";
+      return;
+    }
+    out.textContent = "Fetching the file…";
     try {
       const res = await fetch(href, { cache: "no-store" });
       if (!res.ok) throw new Error("The file answered with " + res.status + ".");
       const buf = await res.arrayBuffer();
       const digest = await crypto.subtle.digest("SHA-256", buf);
       const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-      out.textContent =
-        hex === m.sha256.toLowerCase()
-          ? "Matches the hash recorded when the mod was approved."
-          : "Does not match. Recorded " + m.sha256.slice(0, 12) + "..., the file is " + hex.slice(0, 12) + "...";
+      out.textContent = hex === String(m.sha256).toLowerCase()
+        ? "Matches the hash recorded when the mod was approved."
+        : "Does not match. Recorded " + String(m.sha256).slice(0, 12) + "…, the file is " + hex.slice(0, 12) + "…";
     } catch (e) {
       out.textContent = "Could not check: " + String((e && e.message) || e);
     }

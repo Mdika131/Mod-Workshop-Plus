@@ -8,68 +8,124 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">
-    <span class="brand-name">NaBlooLife Mod Workshop+</span>
-    <span class="brand-sub">Community mods for the in-game loader</span>
-  </div>
+  <a class="brand" href="index.html">
+    <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M17.25 13.5v7.5M13.5 17.25h7.5"/></svg>
+    <span class="brand-text">
+      <span class="brand-name">NaBlooLife Mod Workshop+</span>
+      <span class="brand-sub">Approved mods for the in-game workshop</span>
+    </span>
+  </a>
   <nav class="topnav" aria-label="Main">
-    <a href="index.html" aria-current="page">Browse</a>
+    <a href="index.html" aria-current="page">Home</a>
+    <a href="browse.html">Browse</a>
     <a href="submit.html">Submit a mod</a>
   </nav>
 </header>
 
-<main class="wrap">
-  <div class="notice" role="note">
-    <strong>Read this before you install anything.</strong>
-    Every mod here runs with the same power as the game itself: it can read and change your save,
-    your money, your characters, anything on the screen. The developer of NaBlooLife does not review
-    these files. A moderator only checks that an upload is what it claims to be, and that is not a
-    safety guarantee. Only install code from people you trust.
+<main class="page">
+  <div class="board">
+    <section class="tile hero" aria-labelledby="hero-title">
+      <h1 id="hero-title">Mods for NaBlooLife Overhaul.</h1>
+      <p>A community workshop. Every upload is checked before it appears, and every file keeps the hash it was approved with.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="browse.html">Browse mods</a>
+        <a class="btn btn-quiet" href="mod-workshop-overhaul.js">Get the workshop file</a>
+      </div>
+    </section>
+
+    <section class="tile panel-tile" aria-labelledby="panel-title">
+      <div class="panel-wrap">
+      <h2 id="panel-title">In the game</h2>
+      <div class="ui" data-ui aria-hidden="true">
+        <div class="ui-head">
+          <svg class="ui-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M17.25 13.5v7.5M13.5 17.25h7.5"/></svg>
+          <span class="ui-title">Mod Workshop+</span>
+          <span class="ui-ver">v15</span>
+          <span class="ui-x">×</span>
+        </div>
+        <div class="ui-tabs"><span class="ui-tab on">Browse</span><span class="ui-tab">Installed</span></div>
+        <div class="ui-row">
+          <span class="ui-ico">C</span>
+          <span class="ui-main"><span class="ui-name">Corporation</span><span class="ui-meta"><span class="ui-dot"></span>flyingraptorz · careers</span></span>
+          <span class="ui-ver-cell">v1.9.0</span>
+        </div>
+        <div class="ui-row">
+          <span class="ui-ico">L</span>
+          <span class="ui-main"><span class="ui-name">Lux Unified</span><span class="ui-meta">lux_elite · content</span></span>
+          <span class="ui-ver-cell">v1.0.2</span>
+        </div>
+        <div class="ui-row">
+          <span class="ui-ico">P</span>
+          <span class="ui-main"><span class="ui-name">Pushups Military Expansion</span><span class="ui-meta">Pushups · other</span></span>
+          <span class="ui-ver-cell">v2.0.1</span>
+        </div>
+        <div class="ui-foot">Install, switch off and remove from the same panel.</div>
+      </div>
+      </div>
+    </section>
+
+    <section class="tile info" aria-labelledby="how-title">
+      <h2 id="how-title">Add it once</h2>
+      <div class="ui" data-ui aria-hidden="true">
+        <div class="ui-src-row">
+          <span class="ui-ico">+</span>
+          <span class="ui-main"><span class="ui-name">Mod Workshop+</span><span class="ui-meta">Custom Mod Sources</span></span>
+          <span class="ui-toggle"></span>
+        </div>
+        <div class="ui-foot">Open the corner button after a reload.</div>
+      </div>
+      <p style="margin-top:10px">Open the workshop file, add it under Settings → Custom Mod Sources, and switch it on.</p>
+    </section>
+
+    <section class="tile info" aria-labelledby="review-title">
+      <h2 id="review-title">Checked first</h2>
+      <div class="ui" data-ui aria-hidden="true">
+        <div class="ui-review">
+          <div class="ui-review-line"><span>Auto-check</span><span class="ui-verdict">safe</span></div>
+          <ul class="ui-reasons"><li>No data leaves the device</li><li>No hidden payload</li></ul>
+          <div class="ui-actions"><span class="ui-btn approve">Approve</span><span class="ui-btn reject">Reject</span></div>
+        </div>
+      </div>
+      <p style="margin-top:10px">An automatic pass reads every upload, then a moderator approves or rejects it. Updates queue the same way.</p>
+    </section>
+
+    <section class="tile info warn" aria-labelledby="safety-title">
+      <h2 id="safety-title">Mods run with the game’s power</h2>
+      <p>A mod can read and change your save, your money and your characters. Approval means a person read the file, not that it is harmless. Only install code from people you trust.</p>
+    </section>
+
+    <section class="tile listing-tile" aria-labelledby="listing-title">
+      <div>
+        <h2 id="listing-title">What a listing shows</h2>
+        <p>Version, category, size and the hash recorded when it was approved, so a file can be checked before it is installed.</p>
+      </div>
+      <div class="ui" data-ui aria-hidden="true">
+        <div class="ui-detail">
+          <h4>Corporation</h4>
+          <div class="ui-meta">by flyingraptorz</div>
+          <dl class="ui-kv">
+            <dt>Version</dt><dd>v1.9.0</dd>
+            <dt>Category</dt><dd>careers</dd>
+            <dt>Size</dt><dd>189 KB</dd>
+            <dt>Integrity</dt><dd class="ui-ok">Matches</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="tile submit-tile" aria-labelledby="submit-title">
+      <div>
+        <h2 id="submit-title">Built something for NaBlooLife?</h2>
+        <p>Upload the .js, keep the token it gives you, and update the mod later. Every version is reviewed before players see it.</p>
+      </div>
+      <a class="btn btn-primary" href="submit.html">Submit a mod</a>
+    </section>
   </div>
 
-  <section class="controls" aria-label="Search and filters">
-    <label class="field">
-      <span class="field-label">Search</span>
-      <input id="q" type="search" placeholder="Name, author, or description" autocomplete="off">
-    </label>
-    <button id="reload" class="btn btn-quiet" type="button">Reload index</button>
-    <div id="cats" class="cats" role="group" aria-label="Categories"></div>
-  </section>
-
-  <div id="status" class="status" role="status" aria-live="polite"></div>
-  <ul id="list" class="list" aria-label="Mods"></ul>
-
-  <section id="detail" class="detail" hidden aria-labelledby="detail-title">
-    <button id="back" class="btn btn-quiet" type="button">Back to list</button>
-    <h2 id="detail-title"></h2>
-    <p id="detail-author" class="muted"></p>
-    <p id="detail-desc"></p>
-    <dl class="meta">
-      <dt>Category</dt><dd id="detail-cat"></dd>
-      <dt>File</dt><dd><a id="detail-file" href="#" rel="noopener"></a></dd>
-      <dt>Updated</dt><dd id="detail-updated"></dd>
-      <dt>Integrity</dt><dd id="detail-integrity">Not checked</dd>
-    </dl>
-
-    <div id="changelog" class="changelog" hidden></div>
-    <div class="actions">
-      <button id="detail-install" class="btn btn-primary" type="button">Copy install link</button>
-      <button id="detail-check" class="btn btn-quiet" type="button">Verify file hash</button>
-    </div>
-    <p class="note" id="detail-trust">
-      This file is a plain .js that runs with the same access as the game. Nobody vouches for it.
-      If you do not know the author, do not install it.
-    </p>
-  </section>
-
   <footer class="foot">
-    <p class="muted">
-      Mods are stored here as plain .js files and served to the game's mod loader.
-      Submissions sit in a review queue before they appear above.
-    </p>
+    <span>Not affiliated with NaBlooLife. Mods are stored as plain .js files and served to the game’s workshop.</span>
+    <span><a href="browse.html">Browse mods</a> · <a href="submit.html">Submit a mod</a> · <a href="mod-workshop-overhaul.js">Workshop file</a></span>
   </footer>
 </main>
-
-<script src="assets/app.js"></script>
 </body>
 </html>
