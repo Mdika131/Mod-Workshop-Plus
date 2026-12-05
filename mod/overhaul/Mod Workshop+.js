@@ -45,7 +45,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", tab: "browse", currentId: null, instQuery: "", offline: false };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 17;
+  const VERSION = 18;
 
   /* A newer copy can arrive while an older panel is already running. That is
    * exactly what happens to builds old enough to have a broken self-updater:
@@ -794,7 +794,7 @@
         out.push({
           kind, store, id: m.id,
           name: m.name || "Mod",
-          on: m.on !== false,
+          on: typeof store.isOn === "function" ? !!store.isOn(m.id) : m.on !== false,
           size: Number(m.size) || 0,
           failure: m.failure ? String(m.failure) : "",
           self: m.id === selfSourceId,
@@ -910,7 +910,10 @@
     try {
       const res = await row.store.toggle(row.id, next);
       if (res === "failed") flash("Could not switch it on. " + (row.failure || "Try a reload."));
-      else if (res === "reload" || res === "auto") flash("Saved. Reload the game to apply it.");
+      else if (res === "reload") flash("Saved. Reload the game to fully stop it.");
+      else if (res === "auto") flash("Switched off. Some of its changes may need a reload.");
+      const after = installedRows().find((r) => r.store === row.store && r.id === row.id);
+      if (after && after.on !== next) flash("The game did not change that mod's state.");
     } catch (e) {
       flash("Could not switch it: " + String((e && e.message) || e));
     }
