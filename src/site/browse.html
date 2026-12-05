@@ -23,14 +23,17 @@
 </header>
 
 <main class="page">
-  <div class="board" id="board">
-    <section class="page-head" aria-labelledby="browse-title">
+  <header class="page-head" aria-labelledby="page-title">
+    <div class="page-title-row">
+      <img id="detail-icon" alt="" hidden>
       <div>
-        <h1 id="browse-title">Browse mods</h1>
-        <p class="lead">Approved mods for NaBlooLife Overhaul, plus the classic archive. Some classic mods still work on Overhaul; none are tested against it, so install them at your own risk.</p>
+        <h1 id="page-title">Browse mods</h1>
+        <p class="lead" id="page-lead">Approved mods for NaBlooLife Overhaul, plus the classic archive. Some classic mods still work on Overhaul; none are tested against it, so install them at your own risk.</p>
       </div>
-    </section>
+    </div>
+  </header>
 
+  <div class="board" id="board">
     <section class="tile filters" aria-label="Search and filters">
       <label class="search">
         <span class="sr-only">Search mods</span>
@@ -56,16 +59,11 @@
     <div id="list" class="mod-grid" aria-label="Approved mods"></div>
   </div>
 
-  <section id="detail" class="detail" hidden aria-labelledby="detail-title">
+  <section id="detail" class="detail" hidden aria-label="Mod details">
     <button id="back" class="linkbtn" type="button">← Back to the board</button>
-    <div class="detail-head">
-      <img id="detail-icon" src="assets/placeholder.svg" alt="">
-      <div>
-        <h1 id="detail-title"></h1>
-        <p id="detail-author" class="detail-author"></p>
-      </div>
-    </div>
+    <h2 class="detail-section">About this mod</h2>
     <p id="detail-desc" class="desc"></p>
+    <h2 class="detail-section">Details</h2>
     <dl class="meta">
       <dt>Version</dt><dd id="detail-version"></dd>
       <dt>Category</dt><dd id="detail-cat"></dd>

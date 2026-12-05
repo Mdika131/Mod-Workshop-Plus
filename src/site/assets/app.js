@@ -194,11 +194,14 @@
   function renderDetail(m) {
     $("board").hidden = true;
     $("detail").hidden = false;
+    document.body.classList.add("is-detail");
     document.title = m.name + " · NaBlooLife Mod Workshop+";
-    $("detail-icon").src = safeSrc(m.icon) || FALLBACK_ICON;
-    $("detail-icon").onerror = () => { $("detail-icon").src = FALLBACK_ICON; };
-    $("detail-title").textContent = m.name;
-    $("detail-author").textContent = "by " + (m.author || "Unknown");
+    $("page-title").textContent = m.name;
+    $("page-lead").textContent = "by " + (m.author || "Unknown");
+    const icon = $("detail-icon");
+    icon.hidden = false;
+    icon.src = safeSrc(m.icon) || FALLBACK_ICON;
+    icon.onerror = () => { icon.src = FALLBACK_ICON; };
     $("detail-desc").textContent = m.description || "No description.";
     $("detail-version").textContent = ver(m.version);
     $("detail-cat").textContent = m.category || "other";
@@ -217,6 +220,8 @@
     window.scrollTo(0, 0);
   }
 
+  const BROWSE_LEAD = $("page-lead").textContent;
+
   function render() {
     let id = "";
     try { id = decodeURIComponent((location.hash || "").replace(/^#/, "")); } catch { id = ""; }
@@ -224,7 +229,11 @@
     if (mod) return renderDetail(mod);
     $("board").hidden = false;
     $("detail").hidden = true;
+    document.body.classList.remove("is-detail");
     document.title = "NaBlooLife Mod Workshop+";
+    $("page-title").textContent = "Browse mods";
+    $("page-lead").textContent = BROWSE_LEAD;
+    $("detail-icon").hidden = true;
     renderCats();
     renderStats();
     renderList();
