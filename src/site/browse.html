@@ -45,7 +45,13 @@
 
     <div class="section-head">
       <h2>Approved mods</h2>
-      <span id="count"></span>
+      <div class="view-tools">
+        <span id="count"></span>
+        <div class="view-toggle" role="group" aria-label="Display style">
+          <button type="button" data-view="cards" aria-pressed="true">Cards</button>
+          <button type="button" data-view="rows" aria-pressed="false">Rows</button>
+        </div>
+      </div>
     </div>
     <div id="list" class="mod-grid" aria-label="Approved mods"></div>
   </div>

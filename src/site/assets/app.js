@@ -10,7 +10,9 @@
     "data:image/svg+xml;utf8," +
     encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="8" fill="#242424"/><path d="M12 18h12M18 12v12" stroke="#949494" stroke-width="2" stroke-linecap="round"/></svg>');
 
-  const state = { mods: [], loading: false, error: null, q: "", cat: "all" };
+  const state = { mods: [], loading: false, error: null, q: "", cat: "all", view: "cards" };
+  const VIEW_KEY = "mw-browse-view";
+  try { state.view = localStorage.getItem(VIEW_KEY) === "rows" ? "rows" : "cards"; } catch {}
 
   const ENT = { "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "#39" };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&" + ENT[c] + ";");
@@ -113,9 +115,19 @@
     if ($("stat-updated")) $("stat-updated").textContent = dates.length ? dates[dates.length - 1] : "-";
   }
 
+  function applyView() {
+    const list = $("list");
+    if (!list) return;
+    list.classList.toggle("rows", state.view === "rows");
+    document.querySelectorAll("[data-view]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.view === state.view));
+    });
+  }
+
   function renderList() {
     const list = $("list");
     if (!list) return;
+    applyView();
     list.innerHTML = "";
     const items = filtered();
     if ($("count")) $("count").textContent = items.length + " of " + state.mods.length;
@@ -253,6 +265,13 @@
     renderList();
   };
   $("reload").onclick = () => load();
+  document.querySelectorAll("[data-view]").forEach((b) => {
+    b.onclick = () => {
+      state.view = b.dataset.view === "rows" ? "rows" : "cards";
+      try { localStorage.setItem(VIEW_KEY, state.view); } catch {}
+      applyView();
+    };
+  });
   $("back").onclick = () => {
     history.pushState("", document.title, location.pathname);
     render();
