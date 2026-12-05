@@ -13,19 +13,41 @@ export const AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
 /* True when a value read from local storage or cookies reaches a network
  * call. Plain co-occurrence is not enough: a mod that saves settings and
  * later loads the workshop index must not be flagged. */
-function localDataToNetwork(code) {
+function taintedNames(code) {
   const tainted = new Set(["localStorage", "sessionStorage", "indexedDB", "document.cookie"]);
   const assign = /\b(?:var|let|const)?\s*([A-Za-z_$][\w$]*)\s*=\s*[^;\n]*(localStorage|sessionStorage|indexedDB|document\.cookie)/g;
   let m;
   while ((m = assign.exec(code))) tainted.add(m[1]);
+  return tainted;
+}
 
+function usesTainted(near, tainted) {
+  for (const name of tainted) {
+    const re = new RegExp("(^|[^\\w$.])" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^\\w$]|$)");
+    if (re.test(near)) return true;
+  }
+  return false;
+}
+
+function localDataToNetwork(code) {
+  const tainted = taintedNames(code);
   const net = /\b(fetch|XMLHttpRequest|\$\.ajax|navigator\.sendBeacon)\b/g;
+  let m;
   while ((m = net.exec(code))) {
-    const near = code.slice(m.index, m.index + 600);
-    for (const name of tainted) {
-      const re = new RegExp("(^|[^\\w$.])" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^\\w$]|$)");
-      if (re.test(near)) return true;
-    }
+    if (usesTainted(code.slice(m.index, m.index + 600), tainted)) return true;
+  }
+  return false;
+}
+
+/* An Image source is a GET with the data in the URL; it is the oldest
+ * exfiltration trick and no test of it touches fetch or XHR. */
+function imageBeacon(code) {
+  if (!/(new\s+Image|createElement\s*\(\s*["']img["']\s*\))/i.test(code)) return false;
+  const tainted = taintedNames(code);
+  const src = /\.src\s*=/g;
+  let m;
+  while ((m = src.exec(code))) {
+    if (usesTainted(code.slice(m.index, m.index + 300), tainted)) return true;
   }
   return false;
 }
@@ -41,6 +63,7 @@ export function hardSignals(code) {
   if (beacon) out.push("sends data with navigator.sendBeacon");
   if (cookie && net) out.push("reads cookies and also uses the network");
   if (localDataToNetwork(code)) out.push("sends locally stored data over the network");
+  if (imageBeacon(code)) out.push("sends stored data through an image request");
   // packed payload: decoded text handed straight to eval/Function
   if (decodes && dynamic) out.push("decodes and runs code");
   if (/\batob\s*\([^)]*\)\s*\)\s*;?\s*(eval|new\s+Function)/i.test(code)) out.push("runs a decoded payload");

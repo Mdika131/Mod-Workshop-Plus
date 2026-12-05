@@ -50,6 +50,14 @@
       <h2>Approved mods</h2>
       <div class="view-tools">
         <span id="count"></span>
+        <label class="sort">
+          <span class="sr-only">Sort mods</span>
+          <select id="sort">
+            <option value="newest">Newest</option>
+            <option value="name">Name</option>
+            <option value="size">Size</option>
+          </select>
+        </label>
         <div class="view-toggle" role="group" aria-label="Display style">
           <button type="button" data-view="cards" aria-pressed="true">Cards</button>
           <button type="button" data-view="rows" aria-pressed="false">Rows</button>
@@ -87,6 +95,6 @@
   </footer>
 </main>
 
-<script src="assets/app.js?v=4"></script>
+<script src="assets/app.js?v=5"></script>
 </body>
 </html>

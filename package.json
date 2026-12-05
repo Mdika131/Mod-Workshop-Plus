@@ -7,7 +7,8 @@
   "scripts": {
     "build": "powershell -ExecutionPolicy Bypass -File ./build.ps1",
     "dev": "wrangler pages dev dist",
-    "deploy": "wrangler pages deploy dist"
+    "deploy": "wrangler pages deploy dist",
+    "test": "node tests/run.mjs"
   },
   "devDependencies": {
     "wrangler": "^3.90.0"

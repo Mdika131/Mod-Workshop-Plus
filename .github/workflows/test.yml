@@ -1,0 +1,28 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build dist
+        run: bash build.sh
+      - name: Syntax check
+        run: |
+          set -e
+          find functions src/site/assets mod -name '*.js' -print0 | while IFS= read -r -d '' f; do
+            node --check "$f"
+          done
+      - name: Backend tests
+        run: npm test

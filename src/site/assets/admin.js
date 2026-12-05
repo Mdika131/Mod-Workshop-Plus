@@ -5,6 +5,8 @@
 
   const $ = (id) => document.getElementById(id);
   const TOKEN_KEY = "workshop-mod-token";
+  let lastPending = [];
+  let queueQuery = "";
 
   function setMsg(text, isError) {
     const el = $("msg");
@@ -64,11 +66,20 @@
   function renderPending(list) {
     const box = $("pending");
     box.innerHTML = "";
-    if (!list.length) {
+    lastPending = Array.isArray(list) ? list : [];
+    const q = queueQuery.trim().toLowerCase();
+    const shown = q
+      ? lastPending.filter((e) => ((e.name || "") + " " + (e.author || "")).toLowerCase().includes(q))
+      : lastPending;
+    if (!lastPending.length) {
       box.innerHTML = '<p class="empty">Nothing waiting. Uploads appear here the moment a creator sends one.</p>';
       return;
     }
-    list.forEach((entry) => {
+    if (!shown.length) {
+      box.innerHTML = '<p class="empty">No waiting entry matches that filter.</p>';
+      return;
+    }
+    shown.forEach((entry) => {
       const card = document.createElement("div");
       card.className = "card";
       card.innerHTML =
@@ -145,7 +156,8 @@
         '<div class="card-title">' + esc(m.name) +
         (m.approval === "auto" ? ' <span class="chip" data-kind="signal">auto-checked</span>' : "") +
         '</div>' +
-        '<div class="card-sub">by ' + esc(m.author || "Unknown") + " · " + esc(m.category || "other") + " · " + esc(ver(m.version)) + " · " + esc(m.updated || "?") + "</div>" +
+        '<div class="card-sub">by ' + esc(m.author || "Unknown") + " · " + esc(m.category || "other") + " · " + esc(ver(m.version)) + " · " + esc(m.updated || "?") +
+        (m.approvedBy ? " · approved by " + esc(m.approvedBy) : "") + "</div>" +
         '</div></div><div class="card-actions">' +
         '<a class="btn btn-quiet" href="' + esc(String(m.file || "")) + '" rel="noopener">Open the file</a> ' +
         '<button class="btn btn-danger" data-act="remove">Remove</button>' +
@@ -197,6 +209,33 @@
     setMsg("Token removed from this browser.");
   };
   $("reload").onclick = reload;
+  $("queue-search").oninput = (e) => {
+    queueQuery = e.target.value;
+    renderPending(lastPending);
+  };
+  $("export").onclick = async () => {
+    setMsg("Preparing backup...");
+    try {
+      const token = localStorage.getItem(TOKEN_KEY) || "";
+      const res = await fetch("api/export", { headers: { authorization: "Bearer " + token } });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "The workshop answered with " + res.status + ".");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "workshop-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setMsg("Backup downloaded.");
+    } catch (e) {
+      setMsg(String((e && e.message) || e), true);
+    }
+  };
 
   $("ai-test").onclick = async () => {
     const code = $("ai-code").value;

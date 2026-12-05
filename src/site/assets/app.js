@@ -10,13 +10,18 @@
     "data:image/svg+xml;utf8," +
     encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="8" fill="#242424"/><path d="M12 18h12M18 12v12" stroke="#949494" stroke-width="2" stroke-linecap="round"/></svg>');
 
-  const state = { mods: [], loading: false, error: null, q: "", cat: "all", view: "cards" };
+  const state = { mods: [], loading: false, error: null, q: "", cat: "all", sort: "newest", view: "cards" };
   const VIEW_KEY = "mw-browse-view";
   try {
-    const asked = new URLSearchParams(location.search).get("view");
+    const params = new URLSearchParams(location.search);
+    const asked = params.get("view");
     state.view = asked === "rows" || asked === "cards"
       ? asked
       : (localStorage.getItem(VIEW_KEY) === "rows" ? "rows" : "cards");
+    state.q = params.get("q") || "";
+    state.cat = params.get("cat") || "all";
+    const sort = params.get("sort");
+    state.sort = sort === "name" || sort === "size" ? sort : "newest";
   } catch {}
 
   const ENT = { "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "#39" };
@@ -77,11 +82,30 @@
 
   function filtered() {
     const q = state.q.trim().toLowerCase();
-    return state.mods.filter((m) => {
+    const items = state.mods.filter((m) => {
       if (state.cat !== "all" && (m.category || "other") !== state.cat) return false;
       if (!q) return true;
       return [m.name, m.author, m.description].filter(Boolean).join(" ").toLowerCase().includes(q);
     });
+    const byName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""));
+    if (state.sort === "name") items.sort(byName);
+    else if (state.sort === "size") items.sort((a, b) => (Number(b.size) || 0) - (Number(a.size) || 0) || byName(a, b));
+    else items.sort((a, b) => String(b.updated || "").localeCompare(String(a.updated || "")) || byName(a, b));
+    return items;
+  }
+
+  function syncUrl() {
+    try {
+      const current = new URLSearchParams(location.search);
+      const p = new URLSearchParams();
+      if (state.q) p.set("q", state.q);
+      if (state.cat !== "all") p.set("cat", state.cat);
+      if (state.sort !== "newest") p.set("sort", state.sort);
+      if (state.view === "rows") p.set("view", "rows");
+      else if (current.get("view") === "cards") p.set("view", "cards");
+      const qs = p.toString();
+      history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+    } catch {}
   }
 
   function setStatus(text, isError) {
@@ -94,8 +118,10 @@
   function renderCats() {
     const box = $("cats");
     if (!box) return;
+    const cats = categories();
+    if (!cats.includes(state.cat)) state.cat = "all";
     box.innerHTML = "";
-    categories().forEach((c) => {
+    cats.forEach((c) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "cat";
@@ -103,6 +129,7 @@
       b.setAttribute("aria-pressed", String(state.cat === c));
       b.onclick = () => {
         state.cat = c;
+        syncUrl();
         renderCats();
         renderList();
       };
@@ -276,6 +303,12 @@
 
   $("q").oninput = (e) => {
     state.q = e.target.value;
+    syncUrl();
+    renderList();
+  };
+  $("sort").onchange = (e) => {
+    state.sort = e.target.value === "name" || e.target.value === "size" ? e.target.value : "newest";
+    syncUrl();
     renderList();
   };
   $("reload").onclick = () => load();
@@ -283,9 +316,12 @@
     b.onclick = () => {
       state.view = b.dataset.view === "rows" ? "rows" : "cards";
       try { localStorage.setItem(VIEW_KEY, state.view); } catch {}
+      syncUrl();
       applyView();
     };
   });
+  $("q").value = state.q;
+  $("sort").value = state.sort;
   $("back").onclick = () => {
     history.pushState("", document.title, location.pathname);
     render();

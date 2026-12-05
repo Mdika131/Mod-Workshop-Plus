@@ -45,6 +45,7 @@
     <button id="save-token" class="btn btn-quiet" type="button">Save token</button>
     <button id="forget-token" class="btn btn-quiet" type="button">Forget token</button>
     <button id="reload" class="btn btn-quiet" type="button">Reload</button>
+    <button id="export" class="btn btn-quiet" type="button">Export data</button>
   </section>
 
   <div id="msg" class="status" role="status" aria-live="polite"></div>
@@ -63,12 +64,16 @@
   </section>
 
   <h2>Waiting for review</h2>
+  <label class="field" style="max-width:360px">
+    <span class="field-label">Filter the queue</span>
+    <input id="queue-search" type="text" placeholder="Name or author" autocomplete="off">
+  </label>
   <div id="pending" class="stack"></div>
 
   <h2>Published</h2>
   <div id="published" class="stack"></div>
 </main>
 
-<script src="assets/admin.js?v=14"></script>
+<script src="assets/admin.js?v=15"></script>
 </body>
 </html>

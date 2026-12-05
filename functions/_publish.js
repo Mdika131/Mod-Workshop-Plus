@@ -42,6 +42,8 @@ function buildEntry(entry, base, hash, auto) {
     sha256: hash,
     size: Number(entry.size) || 0,
     updated: new Date().toISOString().slice(0, 10),
+    approvedAt: new Date().toISOString(),
+    approvedBy: auto ? "auto" : "moderator",
     ...(entry.iconKey ? { icon: base + "/icons/" + entry.id + "." + entry.iconKey.split(".").pop() } : {}),
     ...(auto ? { approval: "auto" } : {}),
   };

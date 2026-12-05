@@ -43,9 +43,9 @@
   const FAB_SIZE = 48;
   const FAB_GAP = 10;
 
-  const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", tab: "browse", currentId: null };
+  const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", tab: "browse", currentId: null, instQuery: "", offline: false };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 16;
+  const VERSION = 17;
 
   /* A newer copy can arrive while an older panel is already running. That is
    * exactly what happens to builds old enough to have a broken self-updater:
@@ -379,7 +379,7 @@
     try { localStorage.setItem(POS_KEY, JSON.stringify({ left: r.left, top: r.top })); } catch {}
   };
 
-  let fab, panel, panelBody, panelTitle, open_ = false;
+  let fab, panel, panelBody, panelTitle, panelClose, open_ = false;
 
   const el = (tag, style, props) => {
     const e = document.createElement(tag);
@@ -490,6 +490,7 @@
       ".mw-name{display:block}",
       ".mw-meta{display:block}",
       ".mw-bad{color:#e5566f}",
+      ".mw-upd{color:#ff6a45;font-variant-numeric:tabular-nums}",
       ".mw-warn{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:22px;text-align:center;background:#111}",
       ".mw-warn h2{font-size:15px;font-weight:600;margin:0;color:#fff}",
       ".mw-warn p{font-size:12.5px;line-height:1.55;color:#b4b4b4;margin:0}",
@@ -518,6 +519,12 @@
       position: "fixed", zIndex: 2147483000, right: "14px", bottom: "148px",
       display: "none",
     }, { id: "mwPanel" });
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Mod Workshop");
+    document.addEventListener("keydown", (e) => {
+      if (!panel || panel.style.display === "none") return;
+      if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
+    }, true);
 
     const header = el("div", {}, { id: "mwHead" });
     const mark = el("span", {}, { id: "mwMark" });
@@ -527,6 +534,7 @@
     const closeBtn = el("button", {}, { id: "mwClose", type: "button", textContent: "\u00D7" });
     closeBtn.setAttribute("aria-label", "Close");
     closeBtn.onclick = () => togglePanel(false);
+    panelClose = closeBtn;
     header.appendChild(mark);
     header.appendChild(panelTitle);
     header.appendChild(verEl);
@@ -597,7 +605,7 @@
   function destroyUI() {
     if (fab) fab.remove();
     if (panel) panel.remove();
-    fab = panel = panelBody = panelTitle = null;
+    fab = panel = panelBody = panelTitle = panelClose = null;
     open_ = false;
     // let the fresh copy of this file take over the global
     try { delete window.MOD_WORKSHOP; } catch {}
@@ -633,8 +641,13 @@
       if (S.view === "detail" && S.currentId) renderDetail(S.currentId);
       else if (!S.mods && !S.loading && !S.error) loadIndex();
       else renderList();
+      if (panelClose) panelClose.focus({ preventScroll: true });
+    } else if (fab) {
+      fab.focus({ preventScroll: true });
     }
   }
+
+  const INDEX_CACHE = "mw-index-cache-v1";
 
   async function loadIndex() {
     S.loading = true; S.error = null; renderList();
@@ -644,13 +657,28 @@
       const data = await res.json();
       const all = Array.isArray(data && data.mods) ? data.mods : [];
       // Show every mod, whichever game it was tagged for. A mod written for the
-// other build often works here, so the player decides, with a warning below.
+      // other build often works here, so the player decides.
       const mine = all.filter((m) => m && m.id && m.name && safeFile(m.file));
       S.mods = mine;
+      S.offline = false;
+      // keep the last good list so an offline launch can still be read
+      try {
+        const raw = JSON.stringify({ at: Date.now(), data });
+        if (raw.length < 200000) localStorage.setItem(INDEX_CACHE, raw);
+      } catch {}
       checkUpdates(data, applyUpdate);
     } catch (e) {
-      S.error = String((e && e.message) || e) || "Unknown error.";
-      S.mods = null;
+      let cached = null;
+      try { cached = JSON.parse(localStorage.getItem(INDEX_CACHE) || "null"); } catch {}
+      const all = cached && cached.data && Array.isArray(cached.data.mods) ? cached.data.mods : null;
+      if (all) {
+        S.mods = all.filter((m) => m && m.id && m.name && safeFile(m.file));
+        S.offline = true;
+        S.error = null;
+      } else {
+        S.error = String((e && e.message) || e) || "Unknown error.";
+        S.mods = null;
+      }
     } finally {
       S.loading = false; renderList();
     }
@@ -688,6 +716,9 @@
     panelTitle.textContent = "Mod Workshop+";
     const parts = [];
     parts.push('<input id="mwSearch" class="mw-search" placeholder="Search mods" spellcheck="false" autocomplete="off" value="' + esc(S.query) + '">');
+    if (S.offline) {
+      parts.push('<div class="mw-notice" style="margin-top:8px">Offline. Showing the last saved list; installing needs a connection.</div>');
+    }
     parts.push('<div class="mw-notice" style="margin-top:8px">Classic mods are listed too. Some still work on Overhaul, but nothing here checks that.</div>');
 
     if (S.workshopUpdate) {
@@ -778,16 +809,22 @@
   function renderInstalled() {
     panelTitle.textContent = "Mod Workshop+";
     const rows = installedRows();
+    const q = S.instQuery.trim().toLowerCase();
+    const shown = q ? rows.filter((r) => (r.name + " " + (r.failure || "")).toLowerCase().includes(q)) : rows;
     const big = rows.filter((r) => r.kind === "large").length;
     const parts = [];
     parts.push('<div class="mw-setting"><div><b>Auto-update</b><span>Install new versions when the panel loads.</span></div>' +
       switchHtml("mwAuto", autoOn(), "Auto-update") + "</div>");
     parts.push('<div class="mw-section">' + rows.length + " installed" + (big ? " · " + big + " in the workshop store" : "") + "</div>");
+    parts.push('<input id="mwInstSearch" class="mw-search" placeholder="Search installed" spellcheck="false" autocomplete="off" value="' + esc(S.instQuery) + '">');
     if (!rows.length) {
       parts.push('<div class="mw-empty">Nothing installed through the workshop yet. Mods you install from Browse show up here.</div>');
+    } else if (!shown.length) {
+      parts.push('<div class="mw-empty">No installed mod matches that search.</div>');
     } else {
       parts.push('<div class="mw-list" id="mwInstalled">');
-      rows.forEach((r, i) => {
+      shown.forEach((r) => {
+        const i = rows.indexOf(r);
         // tracked records carry the workshop id, so a renamed mod still opens
         const rec = tracked().find((x) => x && x.srcId === r.id);
         const meta = rec
@@ -798,11 +835,13 @@
         if (r.kind === "large") bits.push("Workshop store");
         if (r.size) bits.push(fmtSize(r.size));
         const status = rowStatus(r);
+        const upd = meta && rec && newer(meta, rec) ? '<span class="mw-upd">Update ' + esc(showVer(meta.version)) + "</span>" : "";
         const inner = '<img src="' + esc(meta ? iconSrc(meta) : FALLBACK_ICON) + '" alt="" onerror="this.onerror=null;this.src=\'' + FALLBACK_ICON + '\'">' +
           '<div class="mw-row-main"><div class="mw-name">' + esc(r.name) + '</div>' +
           '<div class="mw-meta">' + (status === "On" ? '<span class="mw-dot"></span>' : "") +
           '<span class="' + (status === "Failed" ? "mw-bad" : "") + '">' + esc(status) + "</span>" +
-          (bits.length ? " · " + esc(bits.join(" · ")) : "") + "</div></div>";
+          (bits.length ? " · " + esc(bits.join(" · ")) : "") +
+          (upd ? " · " + upd : "") + "</div></div>";
         parts.push('<div class="mw-row">' +
           (meta
             ? '<button type="button" class="mw-row-open" data-open="' + esc(meta.id) + '">' + inner + "</button>"
@@ -829,6 +868,15 @@
         S.query = q.value;
         renderList();
         const nq = panelBody.querySelector("#mwSearch");
+        if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
+      };
+    }
+    const iq = panelBody.querySelector("#mwInstSearch");
+    if (iq) {
+      iq.oninput = () => {
+        S.instQuery = iq.value;
+        renderInstalled();
+        const nq = panelBody.querySelector("#mwInstSearch");
         if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
       };
     }
