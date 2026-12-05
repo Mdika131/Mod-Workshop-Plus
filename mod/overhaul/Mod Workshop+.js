@@ -45,7 +45,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", tab: "browse", currentId: null };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 15;
+  const VERSION = 16;
 
   /* A newer copy can arrive while an older panel is already running. That is
    * exactly what happens to builds old enough to have a broken self-updater:
@@ -645,7 +645,7 @@
       const all = Array.isArray(data && data.mods) ? data.mods : [];
       // Show every mod, whichever game it was tagged for. A mod written for the
 // other build often works here, so the player decides, with a warning below.
-      const mine = all.filter((m) => m && m.id && m.name && safeFile(m.file) && m.game === "nabloolife-overhaul");
+      const mine = all.filter((m) => m && m.id && m.name && safeFile(m.file));
       S.mods = mine;
       checkUpdates(data, applyUpdate);
     } catch (e) {
@@ -688,6 +688,7 @@
     panelTitle.textContent = "Mod Workshop+";
     const parts = [];
     parts.push('<input id="mwSearch" class="mw-search" placeholder="Search mods" spellcheck="false" autocomplete="off" value="' + esc(S.query) + '">');
+    parts.push('<div class="mw-notice" style="margin-top:8px">Classic mods are listed too. Some still work on Overhaul, but nothing here checks that.</div>');
 
     if (S.workshopUpdate) {
       parts.push('<div class="mw-notice" style="margin-top:8px">' +
@@ -746,7 +747,7 @@
         parts.push("</div>");
       }
     }
-    parts.push('<div class="mw-safety">Mods are plain .js files that run with the same power as the game. Nobody here checks them for safety. Only install code from people you trust.</div>');
+    parts.push('<div class="mw-safety">Mods are plain .js files that run with the same power as the game. Nobody here checks them for safety. Only install code from people you trust. Classic mods are still listed; some work on Overhaul, but that is not checked.</div>');
     paint(parts);
   }
 

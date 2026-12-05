@@ -31,6 +31,7 @@
     if (!m) return String(v || "v1.0.0");
     return "v" + [m[1], m[2] || "0", m[3] || "0"].join(".") + (m[4] ? "-" + m[4] : "");
   };
+  const gameLabel = (g) => (g === "nabloolife-overhaul" ? "Overhaul" : "Classic");
   const size = (n) => {
     if (!n) return "Unknown";
     if (n >= 1073741824) return (n / 1073741824).toFixed(1) + " GB";
@@ -52,8 +53,7 @@
       const data = await res.json();
       const mods = Array.isArray(data && data.mods) ? data.mods : [];
       state.mods = mods.filter((m) =>
-        m && m.id && m.name && m.file && safeHref(m.file) &&
-        m.game === "nabloolife-overhaul",
+        m && m.id && m.name && m.file && safeHref(m.file),
       );
     } catch (e) {
       state.error = String((e && e.message) || e) || "Could not load the index.";
@@ -141,7 +141,7 @@
         "</span>" +
         '<span class="mod-foot">' +
         '<span class="mod-ver">' + esc(ver(m.version)) + "</span>" +
-        '<span class="mod-cat">' + esc(m.category || "other") + "</span>" +
+        '<span class="mod-cat">' + esc(gameLabel(m.game)) + " · " + esc(m.category || "other") + "</span>" +
         '<span class="mod-arrow" aria-hidden="true">→</span>' +
         "</span>";
       b.onclick = () => { location.hash = encodeURIComponent(m.id); };
@@ -185,6 +185,7 @@
     $("detail-desc").textContent = m.description || "No description.";
     $("detail-version").textContent = ver(m.version);
     $("detail-cat").textContent = m.category || "other";
+    $("detail-game").textContent = gameLabel(m.game);
     $("detail-updated").textContent = m.updated || "-";
     $("detail-size").textContent = size(m.size);
     renderChangelog(m);
