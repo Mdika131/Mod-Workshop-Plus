@@ -301,6 +301,12 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: #5a5a5a
   border-radius: 0 8px 8px 0; padding: 14px 16px; margin: 0 0 16px;
 }
 .notice strong { color: var(--text); }
+.deprecation {
+  color: var(--body); font-size: 14px; line-height: 1.55;
+  background: #1f1512; border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0; padding: 12px 14px; margin: 0 0 14px;
+}
+.deprecation strong { color: var(--text); }
 .card { background: var(--surface); border-radius: var(--radius); padding: 16px; }
 .card-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .card-title { font-weight: 600; font-size: 16px; color: var(--text); }

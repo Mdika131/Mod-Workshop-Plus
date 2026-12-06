@@ -45,7 +45,7 @@
 
   const S = { mods: null, loading: false, error: null, query: "", category: "all", view: "list", tab: "browse", currentId: null, instQuery: "", offline: false };
   /* ------------------------------------------------------- auto updates */
-  const VERSION = 19;
+  const VERSION = 20;
 
   /* A newer copy can arrive while an older panel is already running. That is
    * exactly what happens to builds old enough to have a broken self-updater:
@@ -503,6 +503,7 @@
       ".mw-meta{display:block}",
       ".mw-bad{color:#e5566f}",
       ".mw-upd{color:#ff6a45;font-variant-numeric:tabular-nums}",
+      ".mw-deprecated{padding:9px 12px;border-bottom:1px solid #232323;background:#1f1512;color:#ffb4a4;font-size:11.5px;line-height:1.5;flex:none}",
       ".mw-warn{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:22px;text-align:center;background:#111}",
       ".mw-warn h2{font-size:15px;font-weight:600;margin:0;color:#fff}",
       ".mw-warn p{font-size:12.5px;line-height:1.55;color:#b4b4b4;margin:0}",
@@ -565,13 +566,18 @@
     tabs.appendChild(tabInstalled);
 
     panelBody = el("div", {}, { id: "mwBody" });
+    const deprecation = el("div", {}, {
+      id: "mwDeprecated",
+      className: "mw-deprecated",
+      textContent: "Deprecated. The game now has an official Workshop; use that for new mods. This panel still works for now.",
+    });
     panel.appendChild(header);
     panel.appendChild(tabs);
+    panel.appendChild(deprecation);
     panel.appendChild(panelBody);
     document.body.appendChild(panel);
     document.body.appendChild(fab);
     applyIcon();
-
     fab.addEventListener("click", () => {
       if (fab.dataset.dragged === "1") { fab.dataset.dragged = "0"; return; }
       togglePanel();
@@ -672,7 +678,7 @@
     openMainMenu = function () {
       const r = orig.apply(this, arguments);
       try {
-        MOD_SWITCH.menuRow("mwRow", 4, "Mod Workshop+", "Open the workshop or hide the floating button", () => {
+        MOD_SWITCH.menuRow("mwRow", 4, "Mod Workshop+", "Deprecated. Open the panel or hide its button", () => {
           if (window.__mwMenu) window.__mwMenu.openMenu();
         });
       } catch {}
@@ -693,7 +699,7 @@
 
     const on = iconEnabled();
     sList.innerHTML =
-      '<div class="mm-foot" style="padding:8px 14px;text-align:left">Open the workshop, or keep its button off the game screen.</div>' +
+      '<div class="mm-foot" style="padding:8px 14px;text-align:left">Deprecated. The game now has an official Workshop. These controls still work for now.</div>' +
       '<div class="sec">Workshop</div>' +
       '<div class="row" id="mwSetIcon"><img src="ui/gear.png"><div class="t"><b>Floating button</b>' +
       '<span id="mwIconState">' + (on ? "Shown on the game screen" : "Hidden; open the workshop here") + "</span></div>" +
